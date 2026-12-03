@@ -464,6 +464,10 @@ struct CommandBarSettings: View {
             } header: {
                 Text(text.hiddenTitle)
             }
+
+#if VORSSAINT_DEVELOPMENT
+            AgentBridgeSettingsSection()
+#endif
         }
         .formStyle(.grouped)
         .observesSecureInput()

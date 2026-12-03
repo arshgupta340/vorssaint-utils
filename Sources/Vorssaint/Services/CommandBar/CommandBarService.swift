@@ -1054,6 +1054,44 @@ final class CommandBarService: ObservableObject {
         finish(entry, value: nil)
     }
 
+#if VORSSAINT_DEVELOPMENT
+    // MARK: - AI apps
+
+    /// Every row an AI app may be offered, rebuilt from current state the way
+    /// a row shortcut's is, so each closure runs what the Mac holds now. Rows
+    /// the person hid, and kinds of row they switched off, stay out. Apps and
+    /// the Mac's Settings panes load in the background the first time;
+    /// `loading` says a later call will find more of them.
+    func agentRows() -> (rows: [CommandBarEntry], loading: Bool) {
+        rebuildCatalog(index: false)
+        rebuildRunningEntries(index: false)
+        let disabled = CommandBarPreferences.disabledSources(
+            from: UserDefaults.standard.string(forKey: DefaultsKey.commandBarDisabledSources) ?? "")
+        if cachedApps.isEmpty, CommandBarPreferences.isEnabled(.apps, disabled: disabled) {
+            loadAppsIfNeeded(for: presentationID)
+        }
+        if CommandBarPreferences.isEnabled(.macSettings, disabled: disabled) {
+            loadMacSettingsIfNeeded(for: presentationID)
+        }
+        let hidden = storedHiddenKeys
+        let rows = indexableEntries.filter { entry in
+            !hidden.contains(entry.stableKey)
+                && CommandBarPreferences.isEnabled(CommandBarPreferences.source(ofRowID: entry.stableKey),
+                                                   disabled: disabled)
+        }
+        return (rows, appsLoading || macSettingsLoading)
+    }
+
+    /// Runs a row an AI app asked for, once the bridge has checked it. The
+    /// bar is put away first, as for a row shortcut, and nothing is learned:
+    /// what an app runs says nothing about what the person types.
+    func runAgentRow(_ entry: CommandBarEntry, value: Int?) {
+        if isVisible { hide() }
+        NotchService.shared.reactMascot(.celebrate, after: 0.3)
+        entry.run(value)
+    }
+#endif
+
     private var storedHiddenKeys: Set<String> {
         CommandBarPreferences.decodeHidden(
             UserDefaults.standard.string(forKey: DefaultsKey.commandBarHidden) ?? "")

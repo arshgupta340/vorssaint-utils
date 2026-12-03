@@ -131,6 +131,10 @@ enum SettingsBackupSupport {
     static let machineStateKeys: Set<String> = [
         DefaultsKey.displaysSwitchedOff,
         DefaultsKey.displaysSwitchedOffFingerprints,
+        // Letting AI apps act on this Mac, and which ones, is a permission
+        // granted here, never one a backup should grant on another Mac.
+        DefaultsKey.agentBridgeEnabled,
+        DefaultsKey.agentBridgeApprovedClients,
         // Agent profiles are folders on this Mac whose sign-in the cards use,
         // never settings to bring to another one.
         DefaultsKey.notchAgentsCodexProfiles,

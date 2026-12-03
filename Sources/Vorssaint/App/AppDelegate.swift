@@ -194,6 +194,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         // feature switched off in the hub never even instantiates here.
         FeatureRuntime.shared.syncAtLaunch()
         if !AppFeature.finderNewFile.isAvailable { FinderNewFileService.suspend() }
+#if VORSSAINT_DEVELOPMENT
+        AgentBridgeService.shared.syncWithPreference()
+#endif
         if AppFeature.monitorPower.isAvailable, PowerSampler.hasInternalBattery {
             MaxCapacityProbe.shared.refreshIfStale()
         }
@@ -354,6 +357,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func applicationWillTerminate(_ notification: Notification) {
         isTerminating = true
+#if VORSSAINT_DEVELOPMENT
+        AgentBridgeService.shared.stop()
+#endif
         CommandBarService.shared.restoreBorrowedInputSource()
         if AppFeature.notch.isAvailable { NotchService.shared.stop(restoreCapture: false) }
         // Quitting properly means the start worked, whenever it happened.

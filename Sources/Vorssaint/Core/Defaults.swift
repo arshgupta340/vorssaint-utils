@@ -679,6 +679,10 @@ enum DefaultsKey {
     // the bar looks for no files at all, which is the setting out of the box.
     static let commandBarFileScopes = "commandBarFileScopes"
     static let commandBarFileIgnores = "commandBarFileIgnores" // names a file search never shows
+    // Developer build only: AI apps may list and run Command Bar rows over a
+    // local socket, and the apps the person allowed (bundle ids, one a line).
+    static let agentBridgeEnabled = "agentBridgeEnabled"
+    static let agentBridgeApprovedClients = "agentBridgeApprovedClients"
     static let panelUtilityCommandBar = "panelUtilityCommandBar"
     static let scratchpadRetention = "scratchpadRetention"   // never | day | week | month
     static let scratchpadCloseOnClickOutside = "scratchpadCloseOnClickOutside"
@@ -1929,6 +1933,8 @@ enum Defaults {
         DefaultsKey.commandBarHidden: "",
         DefaultsKey.commandBarFileScopes: "",
         DefaultsKey.commandBarFileIgnores: "",
+        DefaultsKey.agentBridgeEnabled: false,
+        DefaultsKey.agentBridgeApprovedClients: "",
         DefaultsKey.commandBarShortcut: GlobalShortcut.commandBarDefault.storageValue,
         DefaultsKey.commandBarPositionOffset: "",
         DefaultsKey.commandBarEmojiSkinTone: "",

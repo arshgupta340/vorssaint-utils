@@ -9,6 +9,15 @@ if let command = SettingsBackupSupport.command(in: CommandLine.arguments) {
     SettingsBackup.runCommandAndExit(command)
 }
 
+#if VORSSAINT_DEVELOPMENT
+// An AI app runs this binary as its MCP server. That process only talks to
+// the copy already running, over a local socket, so it comes before anything
+// that reads or changes this Mac's settings, and never starts the app.
+if CommandLine.arguments.contains(AgentBridgeSupport.mcpFlag) {
+    AgentMCPCommand.runAndExit()
+}
+#endif
+
 SuperKeyMappingGuard.runIfRequestedAndExit()
 Defaults.register()
 let configuredFeatureKeys = SettingsBackup.applyConfigFileAtLaunch()
