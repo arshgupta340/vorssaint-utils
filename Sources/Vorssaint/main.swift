@@ -8,6 +8,9 @@ import AppKit
 if let command = SettingsBackupSupport.command(in: CommandLine.arguments) {
     SettingsBackup.runCommandAndExit(command)
 }
+// Claude Code runs this executable as a hook many times a session: it hands
+// its moment to the running app and quits before the app sets anything up.
+AgentHookRelay.runIfRequested()
 
 SuperKeyMappingGuard.runIfRequestedAndExit()
 Defaults.register()

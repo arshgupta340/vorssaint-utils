@@ -382,7 +382,8 @@ struct NotchLockScreenActivities: View {
                 .accessibilityLabel(countdown.ongoing ? text.ongoing : text.next)
             }
         case .agents:
-            let working = AgentProvider.allCases.filter { provider in usage.snapshot.live.contains { $0.provider == provider } }
+            let working = NotchAgentSupport.stripProviders(live: usage.snapshot.live,
+                                                           waiting: !AgentStatusService.shared.book.waiting.isEmpty)
             let reading = NotchAgentSupport.stripReading(usage.snapshot, readout: NotchAgentReadout(rawValue: readout) ?? .elapsed,
                                                          display: NotchAgentLimitDisplay(rawValue: display) ?? .remaining,
                                                          focus: NotchAgentLimitFocus(rawValue: focus) ?? .mostUsed, now: date)

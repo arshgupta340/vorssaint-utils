@@ -1846,7 +1846,7 @@ def main():
     if not separator or not next_case or not music_case.startswith("        case .music:\n"):
         raise ValueError("Expected the music branch first in capsuleStripSize")
     for line in ["        let download = NotchDownloadService.shared.items.first { $0.active && !$0.completed }\n",
-                 "        let working = Set(AgentUsageService.shared.snapshot.live.map(\\.provider)).count\n"]:
+                 "        let working = agentStripProviders.count\n"]:
         if line not in prefix:
             raise ValueError("Expected the non-music activity readings in capsuleStripSize")
         prefix = prefix.replace(line, "")
@@ -2204,6 +2204,14 @@ def main():
           + "var body: some View {\n"
           + declaration("Sources/Vorssaint/UI/Settings/NotchAgentsSettings.swift",
                         "            SettingsChoiceRow(symbol: NotchAgentCard.limits.symbol")
+          + "}\n}\n"
+          # What the AI page shows: the agents' status or the usage cards.
+          + "struct AgentsLayout: View {\nlet language: AppLanguage\n"
+          + "@State var layout = NotchAgentLayout.status.rawValue\n"
+          + "var statusText: NotchAgentStatusStrings { FeatureStrings.notchAgentStatus(language) }\n"
+          + "var body: some View {\n"
+          + declaration("Sources/Vorssaint/UI/Settings/NotchAgentsSettings.swift",
+                        '            SettingsChoiceRow(symbol: "list.bullet.rectangle"')
           + "}\n}\n"
           # The AI agents card's menu rows, each with the indent it has there.
           + "".join(f"struct {name}: View {{\nlet language: AppLanguage\n"

@@ -23,6 +23,9 @@ struct NotchNotice: Equatable {
     /// A banner that replaces one still on screen keeps at least its wings,
     /// so a burst of messages does not resize the island with each one.
     var minimumWings = NotchNoticeWings.zero
+    /// A Claude Code session waiting on the person, which drops down as a
+    /// large banner instead of sitting beside the camera.
+    var agentAlert: NotchAgentAlert? = nil
 
     enum ClickTarget: Hashable {
         case event(NotchEvent, title: String, detail: String?)
@@ -109,6 +112,7 @@ struct NotchNotice: Equatable {
     }
 
     func previewContentHeight(width: CGFloat) -> CGFloat {
+        if agentAlert != nil { return NotchAgentAlertLayout.contentHeight }
         guard let notification else { return 0 }
         return NotchNotificationPreviewLayout.contentHeight(for: notification, width: width)
     }
@@ -553,7 +557,13 @@ final class NotchService: ObservableObject {
     }
 
     var hasAgentActivity: Bool {
-        NotchAgentSupport.showsLiveActivity() && !AgentUsageService.shared.snapshot.live.isEmpty
+        NotchAgentSupport.showsLiveActivity() && !agentStripProviders.isEmpty
+    }
+
+    /// Working agents, and Claude while a session of its waits on the person.
+    private var agentStripProviders: [AgentProvider] {
+        NotchAgentSupport.stripProviders(live: AgentUsageService.shared.snapshot.live,
+                                         waiting: !AgentStatusService.shared.book.waiting.isEmpty)
     }
 
     var hasCalendarActivity: Bool {
@@ -786,7 +796,7 @@ final class NotchService: ObservableObject {
         case .music:
             return provisional.compactMusicArtworkSide + provisional.compactMusicArtworkInset
         case .agents:
-            let working = Set(AgentUsageService.shared.snapshot.live.map(\.provider)).count
+            let working = agentStripProviders.count
             let side = NotchTimerSupport.stripAgentMarkSize(height: height, working: working)
             return CGFloat(max(1, working)) * (side * 1.45 + 1) + CGFloat(max(0, working - 1))
                 + provisional.compactActivityEdgeInset(boxHeight: side + 4, radius: (side + 4) / 2)
@@ -827,7 +837,7 @@ final class NotchService: ObservableObject {
         let reading = width.rounded(.up) + provisional.compactActivityEdgeInset(boxHeight: size * 0.72, radius: 0)
         // The marks on the other side, drawn as the strip draws them: two
         // working agents share a smaller size, each in a frame wider than it.
-        let working = Set(AgentUsageService.shared.snapshot.live.map(\.provider)).count
+        let working = agentStripProviders.count
         let mark = CGFloat(working > 1 ? 11 : 14)
         let frame = mark * 1.45 + 1
         let marks = CGFloat(max(1, working)) * frame + CGFloat(max(0, working - 1))
@@ -910,6 +920,12 @@ final class NotchService: ObservableObject {
     /// first read, when the page fills the island with its progress.
     private func agentsContentHeight(width: CGFloat) -> CGFloat? {
         let usage = AgentUsageService.shared.snapshot
+        if NotchAgentSupport.layout() == .status {
+            let status = AgentStatusService.shared
+            return NotchAgentStatusLayout.contentHeight(NotchAgentStatusLayout.groups(
+                apps: AgentStatusApp.shown(), runs: AgentStatusSupport.runs(book: status.book, live: usage.live),
+                live: usage.live))
+        }
         // Added Codex accounts have cards before, or without, any log.
         let accounts = NotchAgentSupport.showsCodexAccounts() ? CodexProfileLimitsService.shared.states.map(\.id) : []
         let claudeProfile = AgentUsageService.shared.claudeProfile
@@ -1080,7 +1096,7 @@ final class NotchService: ObservableObject {
         let layout = NotchCapsuleLayout.self
         let language = L10n.shared.language
         let download = NotchDownloadService.shared.items.first { $0.active && !$0.completed }
-        let working = Set(AgentUsageService.shared.snapshot.live.map(\.provider)).count
+        let working = agentStripProviders.count
         switch activity {
         case .music:
             let live = NotchMusicService.shared.playback
@@ -1184,7 +1200,7 @@ final class NotchService: ObservableObject {
         if !NotchFileToolsService.shared.offersMediaDrop { endFileDrop() }
         // Paused while the island is away, the section still stops at once
         // when it is turned off.
-        if !NotchAgentSupport.isEnabled() { AgentUsageService.shared.stop() }
+        if !NotchAgentSupport.isEnabled() { AgentUsageService.shared.stop(); AgentStatusService.shared.stop() }
         guard !suspended else {
             if session.canRunTimer { NotchTimerService.shared.syncWithPreferences() }
             else { NotchTimerService.shared.suspend() }
@@ -1201,6 +1217,7 @@ final class NotchService: ObservableObject {
         NotchNotificationService.shared.syncWithPreferences()
         NotchAudioLevelService.shared.syncWithPreferences()
         AgentUsageService.shared.syncWithPreferences()
+        AgentStatusService.shared.syncWithPreferences()
         followsPointer = displayPreference == .pointer || displayPreference == .all
         showsOnAllDisplays = displayPreference == .all
         updateFullscreenDisplays()
@@ -1291,6 +1308,7 @@ final class NotchService: ObservableObject {
         NotchLyricsService.shared.stop()
         NotchFileToolsService.shared.stop()
         AgentUsageService.shared.stop()
+        AgentStatusService.shared.stop()
         guard running else { return }
         running = false
         NotchTimerService.shared.stop()
@@ -1637,6 +1655,14 @@ final class NotchService: ObservableObject {
         // The visible choices replace automatic opening while several
         // activities compete. Clicking the strip still opens its full page.
         if showsCompactActivityPicker { return }
+        if notice?.agentAlert != nil, noticeExpanded {
+            // The banner stays while the pointer is on it, within reason: an
+            // exit AppKit never reports must not keep it for good. Leaving
+            // gives it a few seconds more.
+            if inside { scheduleNoticeDismissal(after: NotchAgentAlertLayout.heldLimit) }
+            else if wasInside { scheduleNoticeDismissal(after: NotchAgentAlertLayout.linger) }
+            return
+        }
         if inside {
             if holdsNotification, let id = notice?.notificationID { holdNotification(id); return }
             guard !hoverState.suppressed, (notice == nil || hiddenUntilHover), !expanded, !peeking, !dragPlaceholder,
@@ -2354,7 +2380,9 @@ final class NotchService: ObservableObject {
     @discardableResult
     func show(_ incoming: NotchNotice) -> Bool {
         guard showsSystemFeedback, NotchSupport.routes(incoming.event),
-              NotchSupport.shouldReplace(notice?.event, with: incoming.event, held: noticeExpanded) else { return false }
+              NotchSupport.shouldReplace(notice?.event, with: incoming.event, held: noticeExpanded),
+              // A session waiting on the person keeps its banner over other agent news.
+              notice?.agentAlert == nil || incoming.agentAlert != nil || incoming.event != .agents else { return false }
         noticeWork?.cancel(); noticeWork = nil
         var incoming = incoming
         if incoming.notification != nil, let shown = notice, shown.notification != nil, noticeCanPresent, !noticeExpanded {
@@ -2365,13 +2393,15 @@ final class NotchService: ObservableObject {
         // Slider and key bursts only replace the displayed value. They never
         // restart a window resize or enqueue another layout animation.
         let transition: NotchContentTransition = !noticeCanPresent ? .none
-            : notice == nil ? .reveal : notice?.event != incoming.event || noticeExpanded ? .replace : .none
+            : notice == nil ? .reveal
+            : notice?.event != incoming.event || noticeExpanded || incoming.agentAlert != nil ? .replace : .none
         let mascotFrom = mascotNoticeBridgeStart(for: incoming)
         // The same notice with a new reading only fits its width, steadily.
         noticeFitsInPlace = noticeCanPresent && !noticeExpanded && !keepsPreview && notice?.event == incoming.event
+            && incoming.agentAlert == nil
         mutatePresentation(transitionContent: transition) {
             notice = incoming
-            noticeExpanded = keepsPreview
+            noticeExpanded = keepsPreview || incoming.agentAlert != nil
         }
         if let mascotFrom { bridgeMascotIntoNotice(incoming, from: mascotFrom) }
         // A banner arriving under the pointer is held at once, whether the
@@ -2380,10 +2410,28 @@ final class NotchService: ObservableObject {
             hoverWork?.cancel(); hoverWork = nil
             inside = true
             holdNotification(id)
+        } else if incoming.agentAlert != nil {
+            // Under the pointer it waits to be read; otherwise it has its time.
+            scheduleNoticeDismissal(after: windowHost?.containsHover(NSEvent.mouseLocation) == true
+                                    ? NotchAgentAlertLayout.heldLimit : NotchAgentAlertLayout.hold)
         } else {
             scheduleNoticeDismissal(after: incoming.event.duration)
         }
         return true
+    }
+
+    /// The banner's Open button: the session's app comes forward.
+    func openAgentAlert(_ selectedNotice: NotchNotice) {
+        guard notice == selectedNotice, let alert = selectedNotice.agentAlert else { return }
+        AgentStatusService.shared.open(host: alert.run.host)
+        settleNotificationHover()
+        dismissNotice()
+    }
+
+    func dismissAgentAlert(_ selectedNotice: NotchNotice) {
+        guard notice == selectedNotice, selectedNotice.agentAlert != nil else { return }
+        settleNotificationHover()
+        dismissNotice()
     }
 
     /// The strip keeps its outgoing button until another notice or page takes its place.
@@ -4275,6 +4323,29 @@ final class NotchService: ObservableObject {
                     self?.objectWillChange.send()
                     self?.refreshPresentation()
                 }.store(in: &subscriptions)
+            // A wait keeps the strip up on its own, and its answer lets it go.
+            AgentStatusService.shared.$book.map(\.waiting.isEmpty)
+                .removeDuplicates()
+                .dropFirst()
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.syncMenuSpaceMonitoring()
+                    self?.objectWillChange.send()
+                    self?.refreshPresentation()
+                }.store(in: &subscriptions)
+            // The status page grows and shrinks with its sessions, and a
+            // waiting one takes a taller row.
+            AgentUsageService.shared.$snapshot.map { $0.live.map(\.id).sorted() }
+                .combineLatest(AgentStatusService.shared.$book.map { $0.runs.mapValues(\.needsYou) })
+                .map { [$0.0.joined(separator: ","), $0.1.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")] }
+                .removeDuplicates()
+                .dropFirst()
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    guard let self, self.selected == .agents, NotchAgentSupport.layout() == .status else { return }
+                    self.objectWillChange.send()
+                    self.refreshPresentation()
+                }.store(in: &subscriptions)
             // An added or removed Codex account adds or removes a card.
             CodexProfileLimitsService.shared.$states
                 .map { $0.map(\.id) }
@@ -4318,6 +4389,9 @@ final class NotchService: ObservableObject {
             AgentUsageService.shared.events.receive(on: DispatchQueue.main)
                 .sink { [weak self] in self?.showAgentEvent($0) }
                 .store(in: &subscriptions)
+            AgentStatusService.shared.changes.receive(on: DispatchQueue.main)
+                .sink { [weak self] in self?.showAgentStatus($0) }
+                .store(in: &subscriptions)
         }
         stopPower()
         if NotchSupport.routes(.volume) {
@@ -4357,6 +4431,38 @@ final class NotchService: ObservableObject {
         if NotchSupport.routes(.battery) || idleContent == .battery || NotchMascotSupport.isEnabled() { startPower() }
     }
 
+    /// A Claude Code session that needs the person, or finished a turn, as
+    /// its hooks report it.
+    private func showAgentStatus(_ change: AgentStatusBook.Change) {
+        let language = L10n.shared.language
+        let text = FeatureStrings.notchAgents(language)
+        let status = FeatureStrings.notchAgentStatus(language)
+        let claude = AgentStatusApp.claude.displayName
+        switch change {
+        case .needsYou(let run):
+            guard NotchAgentSupport.needsYouAlert() else { return }
+            let shown = show(NotchNotice(event: .agents, title: status.needsYou(claude),
+                                         detail: [run.name, run.place].filter { !$0.isEmpty }.joined(separator: " · "),
+                                         symbol: "exclamationmark.circle.fill",
+                                         accessibilityDetail: [run.name, status.attention(run.attention ?? .input, tool: run.tool)]
+                                            .filter { !$0.isEmpty }.joined(separator: ", "),
+                                         agent: .claude, agentAlert: NotchAgentAlert(run: run)))
+            if NotchAgentSupport.alertSound() { NSSound(named: NSSound.Name("Glass"))?.play() }
+            if shown { provideHapticFeedback() }
+            reactMascot(.surprised)
+        case .finished(let run):
+            guard let minimum = NotchAgentSupport.finishMinimum(), (run.duration ?? minimum) >= minimum else { return }
+            // Someone looking at the session's app sees it finish there.
+            if NotchAgentSupport.skipsFrontmost(), AgentStatusService.shared.isFrontmost(host: run.host) { return }
+            let failed = run.state == .failed
+            let duration = run.duration.map { AgentFormat.duration($0, locale: language.formattingLocale()) }
+            show(NotchNotice(event: .agents, title: failed ? status.stopped(claude) : text.finished(claude),
+                             detail: [run.name, duration ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
+                             symbol: failed ? "exclamationmark.triangle.fill" : "checkmark", agent: .claude))
+            reactMascot(failed ? .confused : .celebrate)
+        }
+    }
+
     private func showAgentEvent(_ event: AgentUsageEvent) {
         let text = FeatureStrings.notchAgents(L10n.shared.language)
         let locale = L10n.shared.language.formattingLocale()
@@ -4370,6 +4476,8 @@ final class NotchService: ObservableObject {
         }
         switch event {
         case .finished(let provider, let duration, let cost, _, _):
+            // Claude Code's hooks report its turns sooner and by name.
+            if provider == .claude, AgentStatusService.shared.hooksReport { return }
             show(NotchNotice(event: .agents, title: text.finished(provider.displayName),
                              detail: [AgentFormat.duration(duration, locale: locale), cost > 0 ? AgentFormat.cost(cost) : ""]
                                 .filter { !$0.isEmpty }.joined(separator: " · "),

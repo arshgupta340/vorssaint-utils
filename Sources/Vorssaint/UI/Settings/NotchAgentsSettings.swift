@@ -8,6 +8,7 @@ import SwiftUI
 struct NotchAgentsSettingsControls: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var usage = AgentUsageService.shared
+    @ObservedObject private var status = AgentStatusService.shared
     @AppStorage(DefaultsKey.notchAgentsClaude) private var claude = true
     @AppStorage(DefaultsKey.notchAgentsClaudeProfile) private var claudeProfile = ""
     @AppStorage(DefaultsKey.notchAgentsCodex) private var codex = true
@@ -26,6 +27,12 @@ struct NotchAgentsSettingsControls: View {
     @AppStorage(DefaultsKey.notchAgentsLimitThreshold) private var limitThreshold = NotchAgentSupport.defaultLimitThreshold
     @AppStorage(DefaultsKey.notchAgentsDailyBudget) private var dailyBudget = 0.0
     @AppStorage(DefaultsKey.notchAgentsPriceUpdates) private var priceUpdates = true
+    @AppStorage(DefaultsKey.notchAgentsLayout) private var layout = NotchAgentLayout.status.rawValue
+    @AppStorage(DefaultsKey.notchAgentsAntigravity) private var antigravity = true
+    @AppStorage(DefaultsKey.notchAgentsNeedsYouAlert) private var needsYouAlert = true
+    @AppStorage(DefaultsKey.notchAgentsAlertSound) private var alertSound = true
+    @AppStorage(DefaultsKey.notchAgentsSkipFrontmost) private var skipFrontmost = true
+    @State private var hooksCopied = false
     @State private var dragging: NotchAgentCard?
     @State private var roots: [AgentProvider: Bool] = [:]
     @State private var claudeApp: URL?
@@ -33,6 +40,7 @@ struct NotchAgentsSettingsControls: View {
     @State private var claudeAppFileCheck: Date?
 
     private var text: NotchAgentStrings { FeatureStrings.notchAgents(l10n.language) }
+    private var statusText: NotchAgentStatusStrings { FeatureStrings.notchAgentStatus(l10n.language) }
     private var locale: Locale { l10n.language.formattingLocale() }
 
     private var orderedCards: [NotchAgentCard] {
@@ -47,35 +55,25 @@ struct NotchAgentsSettingsControls: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            SettingsChoiceRow(symbol: "list.bullet.rectangle", title: statusText.layoutTitle, selection: $layout) {
+                ForEach(NotchAgentLayout.allCases) { option in
+                    Text(statusText.layout(option)).tag(option.rawValue)
+                }
+            }
+            Text(statusText.layoutHint).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             providerRow(.claude, isOn: $claude)
             providerRow(.codex, isOn: $codex)
             providerRow(.opencode, isOn: $opencode)
             providerRow(.copilot, isOn: $copilot)
             providerRow(.cursor, isOn: $cursor)
+            antigravityRow
             if claude { ClaudeAccountSettings() }
             if codex { CodexAccountsSettings() }
 
-            Divider()
-            Text(text.cardsTitle).font(.subheadline.weight(.medium))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
-                ForEach(orderedCards) { card in
-                    PanelReorderableItem(item: card,
-                                         order: Binding(get: { orderedCards },
-                                                        set: { cardOrder = $0.map(\.rawValue).joined(separator: ",") }),
-                                         dragging: $dragging) {
-                        NotchEditorItem(symbol: card.symbol, title: text.card(card), included: cardBinding(card)) {
-                            cardBinding(card).wrappedValue.toggle()
-                        }
-                        .accessibilityAction(named: FeatureStrings.clipboard(l10n.language).moveUp) { moveCard(card, by: -1) }
-                        .accessibilityAction(named: FeatureStrings.clipboard(l10n.language).moveDown) { moveCard(card, by: 1) }
-                    }
-                }
-            }
-            Text(text.cardsHint).font(.caption).foregroundStyle(.secondary)
-            // The card that makes Codex ask the default account, said where it is chosen.
-            if codex, cardBinding(.resets).wrappedValue {
-                Text(text.resetsHelp).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if layout == NotchAgentLayout.cards.rawValue {
+                Divider()
+                cardsEditor
             }
             SettingsChoiceRow(symbol: NotchAgentCard.limits.symbol, title: text.limitsAs, selection: $limitDisplay) {
                 Text(text.remaining).tag(NotchAgentLimitDisplay.remaining.rawValue)
@@ -118,6 +116,15 @@ struct NotchAgentsSettingsControls: View {
                     }
                 }
                 .padding(.leading, settingsRowTextInset)
+                switchRow("macwindow.on.rectangle", statusText.skipFrontmost, isOn: $skipFrontmost)
+                    .padding(.leading, settingsRowTextInset)
+            }
+            if claude {
+                switchRow("exclamationmark.bubble", statusText.needsYouAlert, isOn: $needsYouAlert)
+                if needsYouAlert {
+                    switchRow("speaker.wave.2", statusText.alertSound, isOn: $alertSound)
+                        .padding(.leading, settingsRowTextInset)
+                }
             }
             switchRow("exclamationmark.triangle", text.limitAlert, isOn: $limitAlert)
             if limitAlert {
@@ -141,6 +148,11 @@ struct NotchAgentsSettingsControls: View {
 
             if claude {
                 Divider()
+                claudeHooks
+            }
+
+            if claude {
+                Divider()
                 Text(text.claudeLimitsTitle).font(.subheadline.weight(.medium))
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     claudeLimitsStatus(now: context.date)
@@ -155,6 +167,7 @@ struct NotchAgentsSettingsControls: View {
         .toggleStyle(.switch)
         .onAppear {
             findRoots()
+            status.refreshHooks(force: true)
             // An agent turned off is not read at all, not even for its status.
             if claude { findClaudeApp() }
         }
@@ -168,8 +181,34 @@ struct NotchAgentsSettingsControls: View {
         // Cards and agents set the page's height, and the live reading the
         // closed island's width, which the island follows.
         .onChange(of: [cardOrder, hiddenCards, String(claude), String(codex), String(opencode), String(copilot),
-                       String(cursor), String(liveActivity), readout, limitDisplay, limitFocus]) { _, _ in
+                       String(cursor), String(liveActivity), readout, limitDisplay, limitFocus, layout,
+                       String(antigravity)]) { _, _ in
             NotchService.shared.syncWithPreferences()
+        }
+    }
+
+    /// The cards the other layout shows, in the person's order.
+    @ViewBuilder private var cardsEditor: some View {
+        Text(text.cardsTitle).font(.subheadline.weight(.medium))
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+            ForEach(orderedCards) { card in
+                PanelReorderableItem(item: card,
+                                     order: Binding(get: { orderedCards },
+                                                    set: { cardOrder = $0.map(\.rawValue).joined(separator: ",") }),
+                                     dragging: $dragging) {
+                    NotchEditorItem(symbol: card.symbol, title: text.card(card), included: cardBinding(card)) {
+                        cardBinding(card).wrappedValue.toggle()
+                    }
+                    .accessibilityAction(named: FeatureStrings.clipboard(l10n.language).moveUp) { moveCard(card, by: -1) }
+                    .accessibilityAction(named: FeatureStrings.clipboard(l10n.language).moveDown) { moveCard(card, by: 1) }
+                }
+            }
+        }
+        Text(text.cardsHint).font(.caption).foregroundStyle(.secondary)
+        // The card that makes Codex ask the default account, said where it is chosen.
+        if codex, cardBinding(.resets).wrappedValue {
+            Text(text.resetsHelp).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -245,6 +284,49 @@ struct NotchAgentsSettingsControls: View {
             let checked = AgentClaudeAppUsage.lastCheck()
             DispatchQueue.main.async { if claudeProfile.isEmpty { claudeAppFileCheck = checked } }
         }
+    }
+
+    /// Whether Claude Code's hooks send their moments here, and the entries
+    /// to add when they do not. Nothing is written to Claude Code's settings.
+    @ViewBuilder private var claudeHooks: some View {
+        let installed = status.installedHooks
+        let complete = status.hooksComplete
+        Text(statusText.hooksTitle).font(.subheadline.weight(.medium))
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: complete ? "checkmark.circle.fill"
+                  : installed.isEmpty ? "info.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundStyle(complete ? Color.green : installed.isEmpty ? Color.secondary : Color.orange)
+            Text(complete ? statusText.hooksReady : installed.isEmpty ? statusText.hooksMissing : statusText.hooksPartial)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .font(.callout)
+        if !complete {
+            Text(statusText.hooksHelp).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(hooksCopied ? statusText.copied : statusText.copyHooks) {
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                pasteboard.setString(AgentStatusSupport.hookSettings(executable: status.executablePath), forType: .string)
+                hooksCopied = true
+            }
+        }
+    }
+
+    /// Antigravity keeps no log: its row only shows or hides it on the page.
+    private var antigravityRow: some View {
+        HStack(spacing: 12) {
+            NotchAgentAppIcon(app: .antigravity, installed: status.installedApps.contains(.antigravity), side: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(AgentStatusApp.antigravity.displayName)
+                Text(status.installedApps.contains(.antigravity) ? statusText.installed : statusText.notInstalled)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+            Toggle(AgentStatusApp.antigravity.displayName, isOn: $antigravity).labelsHidden().toggleStyle(.switch)
+        }
+        .help(statusText.antigravityNote)
     }
 
     /// Laid out like every other row, with the agent's own mark for an icon.

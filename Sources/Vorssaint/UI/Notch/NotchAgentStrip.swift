@@ -12,18 +12,17 @@ struct NotchAgentStrip: View {
     /// another display's when the island shows on every display.
     var displayGeometry: NotchGeometry? = nil
     @ObservedObject private var usage = AgentUsageService.shared
+    @ObservedObject private var status = AgentStatusService.shared
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.notchAgentsReadout) private var readout = NotchAgentReadout.elapsed.rawValue
     @AppStorage(DefaultsKey.notchAgentsLimitDisplay) private var display = NotchAgentLimitDisplay.remaining.rawValue
     @AppStorage(DefaultsKey.notchAgentsLimitFocus) private var focus = NotchAgentLimitFocus.mostUsed.rawValue
 
-    private func working(_ live: [AgentLiveSession]) -> [AgentProvider] {
-        AgentProvider.allCases.filter { provider in live.contains { $0.provider == provider } }
-    }
-
     var body: some View {
         // The last agent stopping empties the list before the strip has left.
-        NotchStripHold(usage.snapshot.live, shows: !usage.snapshot.live.isEmpty) { strip(live: $0) }
+        NotchStripHold(usage.snapshot.live, shows: !usage.snapshot.live.isEmpty || !status.book.waiting.isEmpty) {
+            strip(live: $0)
+        }
     }
 
     @ViewBuilder private func strip(live: [AgentLiveSession]) -> some View {
@@ -31,7 +30,10 @@ struct NotchAgentStrip: View {
         // these values, so ticking the clock never remeasures the island or
         // walks the preferences for every font, inset and frame.
         let geometry = displayGeometry ?? service.compactActivityGeometry
-        let working = working(live)
+        // While a session waits on the person, its mark replaces the reading
+        // until it is answered.
+        let waiting = !status.book.waiting.isEmpty
+        let working = NotchAgentSupport.stripProviders(live: live, waiting: waiting)
         let tint = working.first?.tint ?? .white
         let budget = geometry.compactActivityContentHeight - NotchLayout.compactEdgeGap * 2
         let iconSize = min(working.count > 1 ? 11.0 : 14.0, max(8, budget - 4))
@@ -55,7 +57,11 @@ struct NotchAgentStrip: View {
             Color.clear.frame(width: geometry.compactActivityCameraGap)
             Button { service.openActivity(.agents) } label: {
                 Group {
-                    if geometry.compactActivityWingWidth >= 42 {
+                    if waiting {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: textSize, weight: .semibold))
+                            .foregroundStyle(NotchAgentStatusColor.amber)
+                    } else if geometry.compactActivityWingWidth >= 42 {
                         NotchAgentReadoutTimeline(readout: NotchAgentReadout(rawValue: readout) ?? .elapsed) { date in
                             let text = reading(at: date, live: live)
                             Text(text)
@@ -85,7 +91,8 @@ struct NotchAgentStrip: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(working.map(\.displayName).joined(separator: ", "))
-        .accessibilityValue(reading(at: Date(), live: live))
+        .accessibilityValue(waiting ? FeatureStrings.notchAgentStatus(l10n.language).needsYou(AgentStatusApp.claude.displayName)
+                            : reading(at: Date(), live: live))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { service.openActivity(.agents) }
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)

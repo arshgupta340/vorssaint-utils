@@ -964,6 +964,11 @@ enum DefaultsKey {
     static let notchAgentsLimitThreshold = "notchAgentsLimitThreshold"
     static let notchAgentsDailyBudget = "notchAgentsDailyBudget"
     static let notchAgentsPriceUpdates = "notchAgentsPriceUpdates"
+    static let notchAgentsLayout = "notchAgentsLayout"
+    static let notchAgentsAntigravity = "notchAgentsAntigravity"
+    static let notchAgentsNeedsYouAlert = "notchAgentsNeedsYouAlert"
+    static let notchAgentsAlertSound = "notchAgentsAlertSound"
+    static let notchAgentsSkipFrontmost = "notchAgentsSkipFrontmost"
     static let notchEnabled = "notchEnabled"
     static let notchDisplay = "notchDisplay"
     // How the island looks on a display without a camera housing.
@@ -1578,6 +1583,11 @@ enum Defaults {
         DefaultsKey.notchAgentsLimitThreshold: NotchAgentSupport.defaultLimitThreshold,
         DefaultsKey.notchAgentsDailyBudget: 0.0,
         DefaultsKey.notchAgentsPriceUpdates: true,
+        DefaultsKey.notchAgentsLayout: NotchAgentLayout.status.rawValue,
+        DefaultsKey.notchAgentsAntigravity: true,
+        DefaultsKey.notchAgentsNeedsYouAlert: true,
+        DefaultsKey.notchAgentsAlertSound: true,
+        DefaultsKey.notchAgentsSkipFrontmost: true,
         DefaultsKey.notchLyricsEnabled: true,
         DefaultsKey.notchLyricsOnline: false,
         DefaultsKey.notchBrowserCovers: false,

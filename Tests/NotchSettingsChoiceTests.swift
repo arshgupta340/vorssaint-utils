@@ -24,6 +24,7 @@ enum NotchSettingsChoiceTests {
                                 FeatureStrings.scratchpad(language).pageTitle]
             let choices = destinations.map { ($0, AnyView(Destination(language: language, title: $0))) }
                 + [(FeatureStrings.notchAgents(language).limitsAs, AnyView(Limits(language: language))),
+                   (FeatureStrings.notchAgentStatus(language).layoutTitle, AnyView(AgentsLayout(language: language))),
                    (FeatureStrings.notchClipboardSize(language).entrySize, AnyView(ClipboardEntrySize(language: language)))]
             for (title, row) in choices {
                 let overflow = problems(row, width: narrowest, textColumn: column)

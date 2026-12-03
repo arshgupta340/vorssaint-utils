@@ -155,8 +155,8 @@ struct NotchCompanionMark: View {
     }
 
     private static var working: [AgentProvider] {
-        let live = AgentUsageService.shared.snapshot.live
-        return AgentProvider.allCases.filter { provider in live.contains { $0.provider == provider } }
+        NotchAgentSupport.stripProviders(live: AgentUsageService.shared.snapshot.live,
+                                         waiting: !AgentStatusService.shared.book.waiting.isEmpty)
     }
 
     private static func agentMarkSize(_ working: Int, _ geometry: NotchGeometry) -> CGFloat {

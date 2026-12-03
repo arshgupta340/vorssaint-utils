@@ -74,7 +74,8 @@ struct NotchCapsuleNoticeView: View {
     private var tint: Color {
         switch notice.event {
         // A warning reads as one in any agent's color; other AI notices wear it.
-        case .agents: return notice.symbol.hasPrefix("exclamationmark") ? .orange : notice.agent?.tint ?? .white
+        case .agents: return notice.symbol.hasPrefix("exclamationmark") ? .orange
+            : notice.symbol == "checkmark" ? .green : notice.agent?.tint ?? .white
         case .timer: return .orange
         default: return .white
         }
@@ -417,9 +418,8 @@ private struct NotchCapsuleCompanionMark: View {
                 }
             }
         case .agents:
-            NotchCapsuleAgentMarks(providers: AgentProvider.allCases.filter { provider in
-                usage.snapshot.live.contains { $0.provider == provider }
-            })
+            NotchCapsuleAgentMarks(providers: NotchAgentSupport.stripProviders(
+                live: usage.snapshot.live, waiting: !AgentStatusService.shared.book.waiting.isEmpty))
         case .music:
             let side = CapsuleLayout.artworkSide(geometry)
             NotchMusicCover(artwork: music.artwork, side: side, radius: side / 2, source: music.playback?.track)
@@ -442,42 +442,51 @@ struct NotchCapsuleAgentStrip: View {
     /// Another display's capsule, when the island shows on every display.
     var displayGeometry: NotchGeometry? = nil
     @ObservedObject private var usage = AgentUsageService.shared
+    @ObservedObject private var status = AgentStatusService.shared
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.notchAgentsReadout) private var readout = NotchAgentReadout.elapsed.rawValue
     @AppStorage(DefaultsKey.notchAgentsLimitDisplay) private var display = NotchAgentLimitDisplay.remaining.rawValue
     @AppStorage(DefaultsKey.notchAgentsLimitFocus) private var focus = NotchAgentLimitFocus.mostUsed.rawValue
 
-    private func working(_ live: [AgentLiveSession]) -> [AgentProvider] {
-        AgentProvider.allCases.filter { provider in live.contains { $0.provider == provider } }
-    }
-
     var body: some View {
         // The last agent stopping empties the list before the strip has left.
-        NotchStripHold(usage.snapshot.live, shows: !usage.snapshot.live.isEmpty) { row(live: $0) }
+        NotchStripHold(usage.snapshot.live, shows: !usage.snapshot.live.isEmpty || !status.book.waiting.isEmpty) {
+            row(live: $0)
+        }
     }
 
     @ViewBuilder private func row(live: [AgentLiveSession]) -> some View {
-        let working = working(live)
+        // A session waiting on the person shows its mark in place of the
+        // reading, which is never narrower, until it is answered.
+        let waiting = !status.book.waiting.isEmpty
+        let working = NotchAgentSupport.stripProviders(live: live, waiting: waiting)
         NotchCapsuleRow(size: size, geometry: displayGeometry ?? service.geometry) {
             HStack(spacing: CapsuleLayout.spacing) {
                 NotchCapsuleAgentMarks(providers: working)
-                NotchAgentReadoutTimeline(readout: NotchAgentReadout(rawValue: readout) ?? .elapsed) { date in
-                    let text = reading(at: date, live: live)
-                    Text(text)
+                if waiting {
+                    Image(systemName: "exclamationmark.triangle.fill")
                         .font(Font(CapsuleLayout.readingFont as CTFont))
-                        .foregroundStyle(working.first?.tint ?? .white)
-                        .lineLimit(1).fixedSize()
-                        // A reading that gains a digit, like an hour passing,
-                        // widens the capsule; the service measures the same.
-                        .onChange(of: NotchAgentSupport.readingShape(text)) { _, _ in
-                            DispatchQueue.main.async { service.refreshPresentation() }
-                        }
+                        .foregroundStyle(NotchAgentStatusColor.amber)
+                } else {
+                    NotchAgentReadoutTimeline(readout: NotchAgentReadout(rawValue: readout) ?? .elapsed) { date in
+                        let text = reading(at: date, live: live)
+                        Text(text)
+                            .font(Font(CapsuleLayout.readingFont as CTFont))
+                            .foregroundStyle(working.first?.tint ?? .white)
+                            .lineLimit(1).fixedSize()
+                            // A reading that gains a digit, like an hour passing,
+                            // widens the capsule; the service measures the same.
+                            .onChange(of: NotchAgentSupport.readingShape(text)) { _, _ in
+                                DispatchQueue.main.async { service.refreshPresentation() }
+                            }
+                    }
                 }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(working.map(\.displayName).joined(separator: ", "))
-        .accessibilityValue(reading(at: Date(), live: live))
+        .accessibilityValue(waiting ? FeatureStrings.notchAgentStatus(l10n.language).needsYou(AgentStatusApp.claude.displayName)
+                            : reading(at: Date(), live: live))
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
     }
 

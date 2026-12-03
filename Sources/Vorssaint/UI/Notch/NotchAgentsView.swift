@@ -19,6 +19,7 @@ struct NotchAgentsView: View {
     @AppStorage(DefaultsKey.notchAgentsOpenCode) private var opencode = true
     @AppStorage(DefaultsKey.notchAgentsCopilot) private var copilot = true
     @AppStorage(DefaultsKey.notchAgentsCursor) private var cursor = true
+    @AppStorage(DefaultsKey.notchAgentsLayout) private var layout = NotchAgentLayout.status.rawValue
 
     private var text: NotchAgentStrings { FeatureStrings.notchAgents(l10n.language) }
     private var chosenPeriod: AgentPeriod { AgentPeriod(rawValue: period) ?? .today }
@@ -49,6 +50,14 @@ struct NotchAgentsView: View {
     }
 
     var body: some View {
+        if layout == NotchAgentLayout.status.rawValue {
+            NotchAgentStatusView(size: size)
+        } else {
+            cards
+        }
+    }
+
+    private var cards: some View {
         Group {
             if !usage.snapshot.loaded && codexAccounts.isEmpty {
                 VStack(spacing: 10) {

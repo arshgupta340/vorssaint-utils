@@ -31,6 +31,12 @@ enum NotchAgentCard: String, CaseIterable, Identifiable {
     var followsPeriod: Bool { self == .spend || self == .trend || self == .models || self == .projects }
 }
 
+/// What the AI page shows: each agent's status at a glance, or the cards.
+enum NotchAgentLayout: String, CaseIterable, Identifiable {
+    case status, cards
+    var id: String { rawValue }
+}
+
 /// What the closed island shows beside the camera while an agent works.
 enum NotchAgentReadout: String, CaseIterable, Identifiable {
     case elapsed, tokens, cost, limit
@@ -219,7 +225,26 @@ enum NotchAgentSupport {
         limitThreshold(in: defaults) != nil
             || (showsLiveActivity(in: defaults) && readout(in: defaults) == .limit)
             || NotchSupport.idleContent(in: defaults) == .agents
-            || (pageShown && !hiddenCards(in: defaults).contains(.limits))
+            || (pageShown && (layout(in: defaults) == .status || !hiddenCards(in: defaults).contains(.limits)))
+    }
+
+    static func layout(in defaults: UserDefaults = .standard) -> NotchAgentLayout {
+        NotchAgentLayout(rawValue: defaults.string(forKey: DefaultsKey.notchAgentsLayout) ?? "") ?? .status
+    }
+
+    /// Whether a Claude Code session waiting on the person drops down a banner.
+    static func needsYouAlert(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: DefaultsKey.notchAgentsNeedsYouAlert) as? Bool ?? true
+    }
+
+    /// Whether that banner plays a chime.
+    static func alertSound(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: DefaultsKey.notchAgentsAlertSound) as? Bool ?? true
+    }
+
+    /// Whether a finished turn goes unannounced while its app is in front.
+    static func skipsFrontmost(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: DefaultsKey.notchAgentsSkipFrontmost) as? Bool ?? true
     }
 
     // MARK: Strip
@@ -231,6 +256,14 @@ enum NotchAgentSupport {
     static let stripCameraGap: CGFloat = 6
 
     static func stripTextSize(height: CGFloat) -> CGFloat { min(15, height - 7) }
+
+    /// The agents the closed island marks: those working, and Claude while
+    /// one of its sessions waits on the person, however quiet its log.
+    static func stripProviders(live: [AgentLiveSession], waiting: Bool) -> [AgentProvider] {
+        AgentProvider.allCases.filter { provider in
+            live.contains { $0.provider == provider } || waiting && provider == .claude
+        }
+    }
 
     /// What the strip shows beside the camera while agents work: the reading
     /// the person chose, or the time elapsed while that one is unknown.

@@ -3223,11 +3223,17 @@ enum NotchAgentTests {
         for feature in AppFeature.allCases { defaults.set(true, forKey: feature.availabilityKey) }
         defaults.set(true, forKey: DefaultsKey.notchEnabled)
         defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
+        // The usage cards ask for limits only with their Limits card; the
+        // status page lists each app's limit whenever it is open.
+        defaults.set(NotchAgentLayout.cards.rawValue, forKey: DefaultsKey.notchAgentsLayout)
         func used(page: Bool) -> Bool { NotchAgentSupport.limitsInUse(pageShown: page, in: defaults) }
         let alerts = used(page: false)
         defaults.set(false, forKey: DefaultsKey.notchAgentsLimitAlert)
         defaults.set("limits", forKey: DefaultsKey.notchAgentsHiddenCards)
         let unused = !used(page: false) && !used(page: true)
+        defaults.set(NotchAgentLayout.status.rawValue, forKey: DefaultsKey.notchAgentsLayout)
+        let status = !used(page: false) && used(page: true)
+        defaults.set(NotchAgentLayout.cards.rawValue, forKey: DefaultsKey.notchAgentsLayout)
         defaults.set("", forKey: DefaultsKey.notchAgentsHiddenCards)
         let card = !used(page: false) && used(page: true)
         defaults.set("limits", forKey: DefaultsKey.notchAgentsHiddenCards)
@@ -3236,8 +3242,9 @@ enum NotchAgentTests {
         defaults.set(false, forKey: DefaultsKey.notchAgentsLiveActivity)
         let liveOff = !used(page: false)
         defaults.set(NotchIdleContent.agents.rawValue, forKey: DefaultsKey.notchIdleContent)
-        suite.expect(alerts && unused && card && readout && liveOff && used(page: false),
-                     "limits are in use for their alerts, a live limit reading, the resting island or the page's Limits card, and only then")
+        suite.expect(alerts && unused && status && card && readout && liveOff && used(page: false),
+                     "limits are in use for their alerts, a live limit reading, the resting island, the open status page "
+                     + "or the page's Limits card, and only then")
     }
 
     private static func preferences(_ suite: TestSuite) {

@@ -128,7 +128,15 @@ struct NotchView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, service.geometry.safeContentTop)
         } else if let notice = service.stripNotice {
-            if service.noticeExpanded, let content = notice.notification {
+            if service.noticeExpanded, let alert = notice.agentAlert {
+                NotchAgentAlertView(notice: notice, alert: alert, service: service)
+                    .padding(.horizontal, NotchLayout.horizontalInset)
+                    .padding(.top, service.geometry.safeContentTop)
+                    .padding(.bottom, NotchLayout.bottomInset)
+                    .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
+                    .overlay { NotchAgentAlertOutline(shape: shape, fade: service.geometry.safeContentTop) }
+                    .id(notice.clickTarget)
+            } else if service.noticeExpanded, let content = notice.notification {
                 NotchNotificationPreviewView(notice: notice, content: content, service: service)
                     .padding(.horizontal, NotchLayout.horizontalInset)
                     .padding(.top, service.geometry.safeContentTop)
