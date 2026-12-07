@@ -35,9 +35,13 @@ final class MissionControlLabelsOverlay {
         panel.contentView = canvas
     }
 
-    func update(_ reading: MissionControlLabelsService.DisplayReading, animated: Bool) {
-        let frames = reading.entries.map(\.tile.frame)
-        var kept = Set<CGWindowID>()
+    /// Lays out every banner and returns their frames in global top-left
+    /// coordinates. The hovered window's banner opens a slot at its left end
+    /// for the close button, which is a panel of its own.
+    @discardableResult
+    func update(_ reading: MissionControlLabelsService.DisplayReading, hovered: CGWindowID?,
+                animated: Bool) -> [CGWindowID: CGRect] {
+        var frames: [CGWindowID: CGRect] = [:]
         for entry in reading.entries {
             let app = NSRunningApplication(processIdentifier: entry.ownerPID)
             guard let text = MissionControlLabelsSupport.text(appName: app?.localizedName, title: entry.title)
@@ -48,15 +52,12 @@ final class MissionControlLabelsOverlay {
                 banners[entry.tile.windowID] = view
                 return view
             }()
-            kept.insert(entry.tile.windowID)
-            banner.configure(text: text, icon: app?.icon)
+            banner.configure(text: text, icon: app?.icon, closeSlot: entry.tile.windowID == hovered)
             let maximum = MissionControlLabelsSupport.maximumBannerWidth(tile: entry.tile.frame,
                                                                          display: displayFrame)
-            let size = banner.fittingSize(maximumWidth: maximum)
             let global = MissionControlLabelsSupport.bannerFrame(
-                for: entry.tile.frame, size: size, display: displayFrame,
-                spacesBar: reading.display.spacesBar,
-                otherTiles: frames.filter { $0 != entry.tile.frame })
+                for: entry.tile.frame, size: banner.fittingSize(maximumWidth: maximum), display: displayFrame)
+            frames[entry.tile.windowID] = global
             let local = global.offsetBy(dx: -displayFrame.minX, dy: -displayFrame.minY)
             if animated, visible, banner.frame != .zero, banner.frame != local {
                 NSAnimationContext.runAnimationGroup { context in
@@ -68,10 +69,11 @@ final class MissionControlLabelsOverlay {
                 banner.frame = local
             }
         }
-        for (windowID, banner) in banners where !kept.contains(windowID) {
+        for (windowID, banner) in banners where frames[windowID] == nil {
             banner.removeFromSuperview()
             banners[windowID] = nil
         }
+        return frames
     }
 
     /// Frames change only while the panel is ordered out: inside Mission
@@ -128,6 +130,12 @@ final class MissionControlLabelsBannerView: NSView {
     private let iconView = NSImageView()
     private let label = NSTextField(labelWithString: "")
     private var text: MissionControlLabelsText?
+    /// Room at the left end for the close button panel laid over it.
+    private var closeSlot = false
+    private var leadingInset: CGFloat {
+        closeSlot ? MissionControlLabelsSupport.closeButtonInset + MissionControlLabelsSupport.closeButtonSize
+            + Self.spacing : Self.padding
+    }
 
     override var isFlipped: Bool { true }
 
@@ -164,9 +172,13 @@ final class MissionControlLabelsBannerView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func configure(text: MissionControlLabelsText, icon: NSImage?) {
+    func configure(text: MissionControlLabelsText, icon: NSImage?, closeSlot: Bool) {
         iconView.image = icon
         iconView.isHidden = icon == nil
+        if closeSlot != self.closeSlot {
+            self.closeSlot = closeSlot
+            needsLayout = true
+        }
         guard text != self.text else { return }
         self.text = text
         let content = NSMutableAttributedString(string: text.appName, attributes: [
@@ -186,7 +198,7 @@ final class MissionControlLabelsBannerView: NSView {
     func fittingSize(maximumWidth: CGFloat) -> CGSize {
         let iconWidth = iconView.isHidden ? 0 : Self.iconSize + Self.spacing
         let textWidth = ceil(label.attributedStringValue.size().width) + 2
-        let width = min(maximumWidth, Self.padding * 2 + iconWidth + textWidth)
+        let width = min(maximumWidth, leadingInset + Self.padding + iconWidth + textWidth)
         return CGSize(width: width, height: MissionControlLabelsSupport.bannerHeight)
     }
 
@@ -194,7 +206,7 @@ final class MissionControlLabelsBannerView: NSView {
         super.layout()
         background.frame = bounds
         tint.frame = bounds
-        var x = Self.padding
+        var x = leadingInset
         if !iconView.isHidden {
             iconView.frame = CGRect(x: x, y: (bounds.height - Self.iconSize) / 2,
                                     width: Self.iconSize, height: Self.iconSize)

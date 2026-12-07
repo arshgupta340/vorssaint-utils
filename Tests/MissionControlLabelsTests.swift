@@ -83,54 +83,34 @@ enum MissionControlLabelsTests {
 
     private static func placement(_ suite: TestSuite) {
         let display = CGRect(x: 0, y: 0, width: 1728, height: 1117)
-        let size = CGSize(width: 200, height: MissionControlLabelsSupport.bannerHeight)
+        let height = MissionControlLabelsSupport.bannerHeight
+        let inset = MissionControlLabelsSupport.bannerInset
+        let size = CGSize(width: 200, height: height)
         let tile = CGRect(x: 400, y: 400, width: 500, height: 300)
-        let above = MissionControlLabelsSupport.bannerFrame(for: tile, size: size, display: display,
-                                                            spacesBar: nil, otherTiles: [])
-        suite.expect(above == CGRect(x: 550, y: 400 - MissionControlLabelsSupport.bannerGap - size.height,
-                                     width: 200, height: size.height),
-                     "a banner sits centered just above its thumbnail")
-
-        let bar = CGRect(x: 0, y: 0, width: 1728, height: 110)
-        let topTile = CGRect(x: 400, y: 120, width: 500, height: 300)
-        let underBar = MissionControlLabelsSupport.bannerFrame(for: topTile, size: size, display: display,
-                                                               spacesBar: bar, otherTiles: [])
-        suite.expect(underBar.minY == topTile.minY + MissionControlLabelsSupport.bannerGap,
-                     "a thumbnail right under the Desktops bar gets its banner inside its top edge")
+        let banner = MissionControlLabelsSupport.bannerFrame(for: tile, size: size, display: display)
+        suite.expect(banner == CGRect(x: 550, y: 400 + inset, width: 200, height: height),
+                     "a banner sits centered across the top of its thumbnail, like a title bar")
 
         // Measured on macOS 27.2.1 with two Desktops: the bar ends at 72 pt
         // and the top row of thumbnails starts at about 111 pt.
-        let measuredBar = CGRect(x: 0, y: 0, width: 1728, height: 72)
         let topRow = CGRect(x: 18, y: 111, width: 555, height: 320)
-        let measured = MissionControlLabelsSupport.bannerFrame(for: topRow, size: size, display: display,
-                                                               spacesBar: measuredBar, otherTiles: [])
-        suite.expect(measured.maxY == topRow.minY - MissionControlLabelsSupport.bannerGap
-                     && measured.minY >= measuredBar.maxY,
-                     "the top row's banners fit between the Desktops bar and their thumbnails")
-
-        let atTop = CGRect(x: 400, y: 10, width: 500, height: 300)
-        let noRoom = MissionControlLabelsSupport.bannerFrame(for: atTop, size: size, display: display,
-                                                             spacesBar: nil, otherTiles: [])
-        suite.expect(noRoom.minY == atTop.minY + MissionControlLabelsSupport.bannerGap,
-                     "a banner never leaves the display above a thumbnail at the top")
-
-        let neighbor = CGRect(x: 450, y: 100, width: 400, height: 290)
-        let covered = MissionControlLabelsSupport.bannerFrame(for: tile, size: size, display: display,
-                                                              spacesBar: nil, otherTiles: [neighbor])
-        suite.expect(covered.minY == tile.minY + MissionControlLabelsSupport.bannerGap,
-                     "a banner moves inside its thumbnail rather than cover the one above")
+        let measured = MissionControlLabelsSupport.bannerFrame(for: topRow, size: size, display: display)
+        suite.expect(measured.minY == topRow.minY + inset && topRow.contains(measured),
+                     "a top-row banner stays on its thumbnail, clear of the Desktops bar")
 
         let edge = CGRect(x: 0, y: 400, width: 120, height: 200)
-        let clamped = MissionControlLabelsSupport.bannerFrame(for: edge, size: size, display: display,
-                                                              spacesBar: nil, otherTiles: [])
+        let clamped = MissionControlLabelsSupport.bannerFrame(for: edge, size: size, display: display)
         suite.expect(clamped.minX == display.minX + MissionControlLabelsSupport.displayInset,
                      "a banner wider than a thumbnail at the display's edge stays on the display")
         let secondDisplay = CGRect(x: 1728, y: -200, width: 1440, height: 900)
         let rightEdge = CGRect(x: 1728 + 1440 - 100, y: 300, width: 100, height: 100)
-        let right = MissionControlLabelsSupport.bannerFrame(for: rightEdge, size: size, display: secondDisplay,
-                                                            spacesBar: nil, otherTiles: [])
+        let right = MissionControlLabelsSupport.bannerFrame(for: rightEdge, size: size, display: secondDisplay)
         suite.expect(right.maxX <= secondDisplay.maxX - MissionControlLabelsSupport.displayInset + 1,
                      "on a second display a banner stays inside that display's right edge")
+        let bottom = CGRect(x: 400, y: 1100, width: 300, height: 16)
+        let lifted = MissionControlLabelsSupport.bannerFrame(for: bottom, size: size, display: display)
+        suite.expect(lifted.maxY <= display.maxY - MissionControlLabelsSupport.displayInset,
+                     "a thumbnail at the very bottom keeps its whole banner on the display")
 
         suite.expect(MissionControlLabelsSupport.maximumBannerWidth(tile: CGRect(x: 0, y: 0, width: 60, height: 40),
                                                                     display: display)
@@ -139,8 +119,21 @@ enum MissionControlLabelsTests {
                                                                        display: display)
                         == MissionControlLabelsSupport.bannerMaximumWidth
                      && MissionControlLabelsSupport.maximumBannerWidth(tile: CGRect(x: 0, y: 0, width: 300, height: 200),
-                                                                       display: display) == 300,
-                     "a banner grows about as wide as its thumbnail, within readable limits")
+                                                                       display: display) == 300 - inset * 2,
+                     "a banner grows to the thumbnail's width less a margin, within readable limits")
+
+        let close = MissionControlLabelsSupport.closeButtonFrame(inBanner: banner)
+        suite.expect(close.minX == banner.minX + MissionControlLabelsSupport.closeButtonInset
+                     && close.midY == banner.midY && banner.contains(close)
+                     && close.width == MissionControlLabelsSupport.closeButtonSize,
+                     "the close button fills the left end of its banner")
+
+        let back = MissionControlLabelsTile(windowID: 1, frame: CGRect(x: 100, y: 100, width: 600, height: 400))
+        let front = MissionControlLabelsTile(windowID: 2, frame: CGRect(x: 500, y: 300, width: 300, height: 200))
+        suite.expect(MissionControlLabelsSupport.hoveredTile(at: CGPoint(x: 200, y: 200), in: [back, front]) == back
+                     && MissionControlLabelsSupport.hoveredTile(at: CGPoint(x: 600, y: 400), in: [back, front]) == front
+                     && MissionControlLabelsSupport.hoveredTile(at: CGPoint(x: 1500, y: 900), in: [back, front]) == nil,
+                     "the thumbnail under the pointer gets the close button, the front one where two overlap")
 
         suite.expect(MissionControlLabelsSupport.appKitFrame(fromGlobal: CGRect(x: 10, y: 20, width: 100, height: 50),
                                                              primaryHeight: 1117)
@@ -188,22 +181,28 @@ enum MissionControlLabelsTests {
                      && SettingsSectionAnchor.missionControlLabels.page == .dock
                      && FeatureVisibilitySupport.features(for: .dock).contains(feature),
                      "Mission Control labels have their own card on the Dock page")
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.missionControlLabelsEnabled] as? Bool == false,
-                     "the labels start off until switched on")
-        suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.missionControlLabelsEnabled),
-                     "the labels switch travels with the settings backup")
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.missionControlLabelsEnabled] as? Bool == false
+                     && Defaults.registeredDefaults[DefaultsKey.missionControlCloseButtonEnabled] as? Bool == true,
+                     "the labels start off until switched on, and bring the close button with them")
+        suite.expect(SettingsBackupSupport.exportKeys().isSuperset(of: [DefaultsKey.missionControlLabelsEnabled,
+                                                                        DefaultsKey.missionControlCloseButtonEnabled]),
+                     "both Mission Control switches travel with the settings backup")
         suite.expect(!WhatsNewInfo.featuresBeforeTracking.contains(feature.rawValue),
                      "Mission Control labels count as new to people updating")
 
         let english = MissionControlLabelsStrings.localized(.enUS)
         for language in AppLanguage.allCases {
             let strings = MissionControlLabelsStrings.localized(language)
-            let all = [strings.title, strings.hubDescription, strings.enable, strings.caption, strings.stageManagerNote]
+            let all = [strings.title, strings.hubDescription, strings.enable, strings.caption, strings.stageManagerNote,
+                       strings.closeButton, strings.closeButtonCaption, strings.closeWindow]
             suite.expect(all.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
                          "Mission Control labels have every string in \(language.rawValue)")
             if language != .enUS {
                 suite.expect(strings.hubDescription != english.hubDescription && strings.caption != english.caption
-                             && strings.stageManagerNote != english.stageManagerNote,
+                             && strings.stageManagerNote != english.stageManagerNote
+                             && strings.closeButton != english.closeButton
+                             && strings.closeButtonCaption != english.closeButtonCaption
+                             && strings.closeWindow != english.closeWindow,
                              "Mission Control labels are translated in \(language.rawValue)")
             }
         }

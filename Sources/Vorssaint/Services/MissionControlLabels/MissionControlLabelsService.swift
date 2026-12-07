@@ -5,8 +5,9 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 
-/// Puts a banner with the app icon, app name and window title above every
-/// window thumbnail in Mission Control.
+/// Puts a banner with the app icon, app name and window title across the
+/// top of every window thumbnail in Mission Control, and a red close button
+/// in the banner of the thumbnail under the pointer.
 ///
 /// Mission Control belongs to WindowManager, so nothing is drawn into it.
 /// A cheap window-list check notices the overview; WindowManager's
@@ -50,6 +51,17 @@ final class MissionControlLabelsService {
     private var suppressedUntilMouseUp = false
     private var suppressedForSession = false
     private var overlays: [MissionControlLabelsOverlay] = []
+    private var closeButton: MissionControlCloseButton?
+    /// The banners on screen, for the close button to find the thumbnail
+    /// under the pointer between readings.
+    private var shownReading: [DisplayReading] = []
+    /// After a close, the thumbnails rearrange under a still pointer; the
+    /// button waits for the pointer to move so a second click cannot close a
+    /// window that only slid under it.
+    private var closeWaitsForPointerMove = false
+    private var hoveredWindowID: CGWindowID?
+    /// Where each banner sits, in global top-left coordinates.
+    private var bannerFrames: [CGWindowID: CGRect] = [:]
     private var eventMonitors: [Any] = []
     private var screenObserver: NSObjectProtocol?
     /// Window titles for the open session, touched only on `queue`.
@@ -211,14 +223,19 @@ final class MissionControlLabelsService {
             layout(reading, animated: false)
             showBanners(for: reading)
         }
+        if bannersVisible { shownReading = reading }
+        updateCloseButton()
     }
 
     private func layout(_ reading: [DisplayReading], animated: Bool) {
         let shown = reading.filter { !$0.entries.isEmpty }.map(\.display.frame)
         for overlay in overlays where !shown.contains(overlay.displayFrame) { overlay.hide() }
+        var frames: [CGWindowID: CGRect] = [:]
         for display in reading where !display.entries.isEmpty {
-            overlay(for: display.display.frame)?.update(display, animated: animated)
+            guard let overlay = overlay(for: display.display.frame) else { continue }
+            frames.merge(overlay.update(display, hovered: hoveredWindowID, animated: animated)) { first, _ in first }
         }
+        bannerFrames = frames
     }
 
     private func showBanners(for reading: [DisplayReading]) {
@@ -230,7 +247,11 @@ final class MissionControlLabelsService {
 
     private func hideBanners() {
         bannersVisible = false
+        shownReading = []
+        hoveredWindowID = nil
+        bannerFrames = [:]
         for overlay in overlays { overlay.hide() }
+        closeButton?.hide()
     }
 
     private func endSession() {
@@ -238,6 +259,7 @@ final class MissionControlLabelsService {
         previousTiles = nil
         suppressedUntilMouseUp = false
         suppressedForSession = false
+        closeWaitsForPointerMove = false
         hideBanners()
         removeEventMonitors()
     }
@@ -256,7 +278,78 @@ final class MissionControlLabelsService {
     private func dropOverlays() {
         for overlay in overlays { overlay.close() }
         overlays.removeAll()
+        closeButton?.close()
+        closeButton = nil
         bannersVisible = false
+        shownReading = []
+    }
+
+    private static var primaryHeight: CGFloat? {
+        (NSScreen.screens.first(where: { $0.frame.origin == .zero }) ?? NSScreen.screens.first)?.frame.height
+    }
+
+    // MARK: - Close button
+
+    /// Follows the pointer: the thumbnail under it gets the close button in
+    /// its banner's left end. The banner itself counts as part of its
+    /// thumbnail, since on a narrow one it can stick out at the sides.
+    private func updateCloseButton() {
+        var hovered: CGWindowID?
+        if bannersVisible, !closeWaitsForPointerMove,
+           UserDefaults.standard.bool(forKey: DefaultsKey.missionControlCloseButtonEnabled),
+           let pointer = CGEvent(source: nil)?.location {
+            if let current = hoveredWindowID, bannerFrames[current]?.contains(pointer) == true {
+                hovered = current
+            } else {
+                hovered = MissionControlLabelsSupport.hoveredTile(
+                    at: pointer, in: shownReading.flatMap { $0.entries.map(\.tile) })?.windowID
+            }
+        }
+        if hovered != hoveredWindowID {
+            hoveredWindowID = hovered
+            if bannersVisible { layout(shownReading, animated: true) }
+        }
+        guard let hovered, let banner = bannerFrames[hovered], let primaryHeight = Self.primaryHeight else {
+            closeButton?.hide()
+            return
+        }
+        let button = closeButton ?? MissionControlCloseButton { [weak self] windowID in
+            self?.closeWindow(windowID)
+        }
+        closeButton = button
+        button.show(for: hovered, at: MissionControlLabelsSupport.closeButtonFrame(inBanner: banner),
+                    primaryHeight: primaryHeight,
+                    label: MissionControlLabelsStrings.localized(L10n.shared.language).closeWindow)
+    }
+
+    /// Presses the window's own close button, the same as clicking it, so an
+    /// app with unsaved changes still asks before anything is lost.
+    private func closeWindow(_ windowID: CGWindowID) {
+        guard let entry = shownReading.lazy.flatMap(\.entries).first(where: { $0.tile.windowID == windowID })
+        else { return }
+        closeWaitsForPointerMove = true
+        updateCloseButton()
+        let pid = entry.ownerPID
+        if pid == getpid() {
+            NSApp.window(withWindowNumber: Int(windowID))?.performClose(nil)
+            return
+        }
+        queue.async {
+            let closed = Self.pressCloseButton(windowID: windowID, pid: pid)
+            if !closed { DispatchQueue.main.async { NSSound.beep() } }
+        }
+    }
+
+    private static func pressCloseButton(windowID: CGWindowID, pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, axMessagingTimeout)
+        guard let window = AXWindowResolver.element(for: windowID, in: app, pid: pid) else { return false }
+        AXUIElementSetMessagingTimeout(window, axMessagingTimeout)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return false }
+        return AXUIElementPerformAction(unsafeDowncast(value, to: AXUIElement.self),
+                                        kAXPressAction as CFString) == .success
     }
 
     // MARK: - Clicks and keys
@@ -276,6 +369,11 @@ final class MissionControlLabelsService {
                                                       handler: { [weak self] _ in
             self?.suppressedUntilMouseUp = false
         }) { eventMonitors.append(up) }
+        // Clicks on the close button reach this app, so none of these see them.
+        if let moves = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
+            self?.closeWaitsForPointerMove = false
+            self?.updateCloseButton()
+        }) { eventMonitors.append(moves) }
         if let keys = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             guard MissionControlLabelsService.closesOverview(keyCode: event.keyCode) else { return }
             self?.suppressedForSession = true

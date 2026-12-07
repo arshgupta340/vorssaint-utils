@@ -25,6 +25,7 @@ struct DockSettings: View {
     @AppStorage(DefaultsKey.dockClickCycleWindows) private var dockClickCycleWindows = false
     @AppStorage(DefaultsKey.spacesOrderEnabled) private var spacesOrderEnabled = false
     @AppStorage(DefaultsKey.missionControlLabelsEnabled) private var missionControlLabelsEnabled = false
+    @AppStorage(DefaultsKey.missionControlCloseButtonEnabled) private var missionControlCloseButtonEnabled = true
 
     private var pages: SettingsPageStrings { FeatureStrings.settingsPages(l10n.language) }
     private var dockPreviewEngaged: Bool { dockPreviewEnabled && AppFeature.dockPreview.isAvailable }
@@ -211,6 +212,13 @@ struct DockSettings: View {
                     .onChange(of: missionControlLabelsEnabled) { _, _ in
                         MissionControlLabelsService.shared.syncWithPreferences()
                     }
+            }
+            // The button lives in the banner, so it needs the labels on.
+            SettingsRow(symbol: "xmark.circle.fill", title: strings.closeButton,
+                        caption: strings.closeButtonCaption) {
+                Toggle(strings.closeButton, isOn: $missionControlCloseButtonEnabled)
+                    .labelsHidden()
+                    .disabled(!missionControlLabelsEnabled)
             }
         }
     }

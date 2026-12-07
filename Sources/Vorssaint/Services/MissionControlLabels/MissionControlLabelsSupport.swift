@@ -54,10 +54,15 @@ enum MissionControlLabelsSupport {
 
     /// Banner geometry, in points.
     static let bannerHeight: CGFloat = 30
-    static let bannerGap: CGFloat = 4
+    /// From the thumbnail's top edge to the banner, and from its sides.
+    static let bannerInset: CGFloat = 8
     static let bannerMinimumWidth: CGFloat = 140
     static let bannerMaximumWidth: CGFloat = 560
     static let displayInset: CGFloat = 4
+    /// The red close button sits in the banner's left end while the pointer
+    /// is on that thumbnail.
+    static let closeButtonSize: CGFloat = 22
+    static var closeButtonInset: CGFloat { (bannerHeight - closeButtonSize) / 2 }
 
     /// The cheap gate, read from the window list before Accessibility is
     /// asked anything: a WindowManager window at the overview layer covering
@@ -93,33 +98,36 @@ enum MissionControlLabelsSupport {
         return MissionControlLabelsText(appName: name, title: addsSomething ? trimmedTitle : nil)
     }
 
-    /// Widest a banner may grow for a thumbnail: about the thumbnail's width,
-    /// never too narrow to read nor wider than its display.
+    /// Widest a banner may grow for a thumbnail: the thumbnail's width less
+    /// a margin, never too narrow to read nor wider than its display.
     static func maximumBannerWidth(tile: CGRect, display: CGRect) -> CGFloat {
         let available = max(0, display.width - displayInset * 2)
-        return min(available, min(bannerMaximumWidth, max(bannerMinimumWidth, tile.width)))
+        return min(available, min(bannerMaximumWidth, max(bannerMinimumWidth, tile.width - bannerInset * 2)))
     }
 
     /// Where a banner of `size` goes for `tile`, in the same global top-left
-    /// coordinates. Centered just above the thumbnail; moved inside its top
-    /// edge when above would leave the display, reach into the Desktops bar
-    /// or cover another thumbnail.
-    static func bannerFrame(for tile: CGRect,
-                            size: CGSize,
-                            display: CGRect,
-                            spacesBar: CGRect?,
-                            otherTiles: [CGRect]) -> CGRect {
+    /// coordinates: across the thumbnail's top edge, like a title bar,
+    /// centered and kept on the display.
+    static func bannerFrame(for tile: CGRect, size: CGSize, display: CGRect) -> CGRect {
         let width = min(size.width, max(0, display.width - displayInset * 2))
         let minX = display.minX + displayInset
         let maxX = display.maxX - displayInset - width
         let x = min(max(tile.midX - width / 2, minX), max(minX, maxX))
-        let above = CGRect(x: x, y: tile.minY - bannerGap - size.height, width: width, height: size.height)
-        let topLimit = max(display.minY + displayInset, spacesBar.map { $0.maxY + bannerGap } ?? -.infinity)
-        let blocked = above.minY < topLimit
-            || otherTiles.contains { $0.intersects(above) }
-        guard blocked else { return above.integral(keepingSize: size.height) }
-        let inside = CGRect(x: x, y: tile.minY + bannerGap, width: width, height: size.height)
-        return inside.integral(keepingSize: size.height)
+        let y = min(tile.minY + bannerInset, display.maxY - displayInset - size.height)
+        return CGRect(x: x.rounded(), y: y.rounded(), width: width.rounded(.up), height: size.height)
+    }
+
+    /// The red close button in the left end of a banner.
+    static func closeButtonFrame(inBanner banner: CGRect) -> CGRect {
+        CGRect(x: banner.minX + closeButtonInset, y: banner.minY + closeButtonInset,
+               width: closeButtonSize, height: closeButtonSize)
+    }
+
+    /// The thumbnail under the pointer. Where thumbnails overlap, the smaller
+    /// one is the one in front.
+    static func hoveredTile(at point: CGPoint, in tiles: [MissionControlLabelsTile]) -> MissionControlLabelsTile? {
+        tiles.filter { $0.frame.contains(point) }
+            .min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
     }
 
     /// Thumbnails settle once two readings agree; Mission Control's opening
@@ -146,13 +154,5 @@ enum MissionControlLabelsSupport {
     private static func covers(_ bounds: CGRect, _ display: CGRect) -> Bool {
         bounds.minX <= display.minX + 1 && bounds.minY <= display.minY + 1
             && bounds.maxX >= display.maxX - 1 && bounds.maxY >= display.maxY - 1
-    }
-}
-
-private extension CGRect {
-    /// Whole points, so the pill's text never lands between pixels, without
-    /// letting rounding grow the height.
-    func integral(keepingSize height: CGFloat) -> CGRect {
-        CGRect(x: minX.rounded(), y: minY.rounded(), width: width.rounded(.up), height: height)
     }
 }
