@@ -24,6 +24,7 @@ struct DockSettings: View {
     @AppStorage(DefaultsKey.dockClickHide) private var dockClickHide = false
     @AppStorage(DefaultsKey.dockClickCycleWindows) private var dockClickCycleWindows = false
     @AppStorage(DefaultsKey.spacesOrderEnabled) private var spacesOrderEnabled = false
+    @AppStorage(DefaultsKey.missionControlLabelsEnabled) private var missionControlLabelsEnabled = false
 
     private var pages: SettingsPageStrings { FeatureStrings.settingsPages(l10n.language) }
     private var dockPreviewEngaged: Bool { dockPreviewEnabled && AppFeature.dockPreview.isAvailable }
@@ -51,6 +52,10 @@ struct DockSettings: View {
                 if AppFeature.spacesOrder.isAvailable {
                     spacesOrderCard
                         .settingsSectionAnchor(.spacesOrder, cornerRadius: 16)
+                }
+                if AppFeature.missionControlLabels.isAvailable {
+                    missionControlLabelsCard
+                        .settingsSectionAnchor(.missionControlLabels, cornerRadius: 16)
                 }
                 if AppFeature.dockPreview.isAvailable {
                     WindowPreviewsCard(sizeKey: DefaultsKey.previewSize,
@@ -188,6 +193,23 @@ struct DockSettings: View {
                     .labelsHidden()
                     .onChange(of: spacesOrderEnabled) { _, _ in
                         SpacesOrderHold.shared.syncWithPreferences()
+                    }
+            }
+        }
+    }
+
+    private var missionControlLabelsCard: some View {
+        let strings = MissionControlLabelsStrings.localized(l10n.language)
+        let stageManagerOn = UserDefaults(suiteName: MissionControlLabelsSupport.windowManagerBundleIdentifier)?
+            .bool(forKey: "GloballyEnabled") == true
+        return SettingsCard(title: strings.title) {
+            SettingsRow(symbol: AppFeature.missionControlLabels.symbolName, title: strings.enable,
+                        caption: missionControlLabelsEnabled && stageManagerOn
+                            ? "\(strings.caption) \(strings.stageManagerNote)" : strings.caption) {
+                Toggle(strings.enable, isOn: $missionControlLabelsEnabled)
+                    .labelsHidden()
+                    .onChange(of: missionControlLabelsEnabled) { _, _ in
+                        MissionControlLabelsService.shared.syncWithPreferences()
                     }
             }
         }
