@@ -455,6 +455,9 @@ enum SettingsDirectory {
                                                       s.dockClickMinimize, s.dockClickHide,
                                                       s.dockClickCycleWindows]),
                                         (.spacesOrder, [s.spacesOrderName]),
+                                        (.missionControlLabels, [MissionControlLabelsStrings.localized(language).title,
+                                                                 MissionControlLabelsStrings.localized(language).enable,
+                                                                 MissionControlLabelsStrings.localized(language).closeButton]),
                                        ], terms: [
                                         .init([s.dockPreviewOpenDelay, s.dockPreviewBackgroundOpacity,
                                                s.dockPreviewQuitAppOnClose, s.dockPreviewKeepDockVisible,

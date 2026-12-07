@@ -126,6 +126,9 @@ extension AppFeature {
         // A blink every few seconds and a visit every few minutes, both
         // drawn by Core Animation, with one timer waiting for the next visit.
         case .notchMascot: return .periodic
+        // A quick look at the window list a few times a second notices
+        // Mission Control opening; nothing else runs until it does.
+        case .missionControlLabels: return .periodic
         case .notchAccessories: return .periodic
         // Log changes arrive as file events; a timer keeps countdowns and
         // limits current while the section is on.
