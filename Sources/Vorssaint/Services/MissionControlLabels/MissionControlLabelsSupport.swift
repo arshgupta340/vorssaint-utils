@@ -15,10 +15,11 @@ struct MissionControlLabelsWindow: Equatable {
 }
 
 /// One Mission Control thumbnail: an `AXButton` WindowManager publishes with
-/// the `wid` of the real window it shows.
+/// the `wid` of the real window it shows, and that window's title.
 struct MissionControlLabelsTile: Equatable {
     let windowID: CGWindowID
     let frame: CGRect
+    var title: String? = nil
 }
 
 /// One display's overview as WindowManager's Accessibility tree describes it.
@@ -42,17 +43,20 @@ struct MissionControlLabelsText: Equatable {
 /// macOS 27 draws Mission Control in WindowManager, not in the Dock: it covers
 /// each display with a WindowManager window at layer 19 and publishes one
 /// `mc.display` group per display, holding an `AXButton` for every thumbnail
-/// whose `wid` is the real window's id (measured for upstream PR #4009).
+/// whose `wid` is the real window's id (measured for upstream PR #4009) and
+/// whose title is the window's, plus an `mc.spaces` group for the Desktops
+/// bar. The thumbnails report their final frames from the first reading
+/// (checked on macOS 27.2.1).
 enum MissionControlLabelsSupport {
     static let windowManagerBundleIdentifier = "com.apple.WindowManager"
     static let displayIdentifier = "mc.display"
     static let overviewLayer = 19
 
     /// Banner geometry, in points.
-    static let bannerHeight: CGFloat = 26
-    static let bannerGap: CGFloat = 6
-    static let bannerMinimumWidth: CGFloat = 120
-    static let bannerMaximumWidth: CGFloat = 520
+    static let bannerHeight: CGFloat = 30
+    static let bannerGap: CGFloat = 4
+    static let bannerMinimumWidth: CGFloat = 140
+    static let bannerMaximumWidth: CGFloat = 560
     static let displayInset: CGFloat = 4
 
     /// The cheap gate, read from the window list before Accessibility is

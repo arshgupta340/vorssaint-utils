@@ -115,14 +115,16 @@ final class MissionControlLabelsCanvas: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// A dark, translucent pill: app icon, app name in bold, window title after it.
+/// A dark pill: app icon, app name in bold, window title after it.
 final class MissionControlLabelsBannerView: NSView {
-    private static let padding: CGFloat = 9
-    private static let iconSize: CGFloat = 16
-    private static let spacing: CGFloat = 6
-    private static let fontSize: CGFloat = 12
+    private static let padding: CGFloat = 11
+    private static let iconSize: CGFloat = 20
+    private static let spacing: CGFloat = 7
+    private static let fontSize: CGFloat = 14
 
     private let background = NSVisualEffectView()
+    /// Darkens the blur so white text stays readable over bright windows.
+    private let tint = NSView()
     private let iconView = NSImageView()
     private let label = NSTextField(labelWithString: "")
     private var text: MissionControlLabelsText?
@@ -143,6 +145,11 @@ final class MissionControlLabelsBannerView: NSView {
         background.layer?.borderWidth = 0.5
         background.layer?.borderColor = NSColor.white.withAlphaComponent(0.18).cgColor
         addSubview(background)
+        tint.wantsLayer = true
+        tint.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.38).cgColor
+        tint.layer?.cornerRadius = MissionControlLabelsSupport.bannerHeight / 2
+        tint.layer?.cornerCurve = .continuous
+        addSubview(tint)
         iconView.imageScaling = .scaleProportionallyUpOrDown
         addSubview(iconView)
         label.lineBreakMode = .byTruncatingTail
@@ -163,13 +170,13 @@ final class MissionControlLabelsBannerView: NSView {
         guard text != self.text else { return }
         self.text = text
         let content = NSMutableAttributedString(string: text.appName, attributes: [
-            .font: NSFont.systemFont(ofSize: Self.fontSize, weight: .semibold),
+            .font: NSFont.systemFont(ofSize: Self.fontSize, weight: .bold),
             .foregroundColor: NSColor.white,
         ])
         if let title = text.title {
             content.append(NSAttributedString(string: "  " + title, attributes: [
-                .font: NSFont.systemFont(ofSize: Self.fontSize, weight: .regular),
-                .foregroundColor: NSColor.white.withAlphaComponent(0.78),
+                .font: NSFont.systemFont(ofSize: Self.fontSize, weight: .medium),
+                .foregroundColor: NSColor.white.withAlphaComponent(0.88),
             ]))
         }
         label.attributedStringValue = content
@@ -186,6 +193,7 @@ final class MissionControlLabelsBannerView: NSView {
     override func layout() {
         super.layout()
         background.frame = bounds
+        tint.frame = bounds
         var x = Self.padding
         if !iconView.isHidden {
             iconView.frame = CGRect(x: x, y: (bounds.height - Self.iconSize) / 2,

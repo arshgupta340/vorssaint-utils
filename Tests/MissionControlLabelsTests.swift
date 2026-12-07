@@ -98,6 +98,16 @@ enum MissionControlLabelsTests {
         suite.expect(underBar.minY == topTile.minY + MissionControlLabelsSupport.bannerGap,
                      "a thumbnail right under the Desktops bar gets its banner inside its top edge")
 
+        // Measured on macOS 27.2.1 with two Desktops: the bar ends at 72 pt
+        // and the top row of thumbnails starts at about 111 pt.
+        let measuredBar = CGRect(x: 0, y: 0, width: 1728, height: 72)
+        let topRow = CGRect(x: 18, y: 111, width: 555, height: 320)
+        let measured = MissionControlLabelsSupport.bannerFrame(for: topRow, size: size, display: display,
+                                                               spacesBar: measuredBar, otherTiles: [])
+        suite.expect(measured.maxY == topRow.minY - MissionControlLabelsSupport.bannerGap
+                     && measured.minY >= measuredBar.maxY,
+                     "the top row's banners fit between the Desktops bar and their thumbnails")
+
         let atTop = CGRect(x: 400, y: 10, width: 500, height: 300)
         let noRoom = MissionControlLabelsSupport.bannerFrame(for: atTop, size: size, display: display,
                                                              spacesBar: nil, otherTiles: [])

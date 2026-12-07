@@ -141,7 +141,6 @@ final class MissionControlLabelsService {
         // Stage Manager lays the overview out differently, and nothing about
         // it has been measured; the banners stay out of it.
         if !sessionOpen, Self.stageManagerEnabled() { return [] }
-        let started = ProcessInfo.processInfo.systemUptime
         let axDisplays = Self.copyDisplays(windowManagerPID: windowManagerPID)
         let owners = Dictionary(windows.map { ($0.window.windowID, $0.window.ownerPID) },
                                 uniquingKeysWith: { first, _ in first })
@@ -155,27 +154,23 @@ final class MissionControlLabelsService {
             let entries = display.tiles.compactMap { tile -> Entry? in
                 guard let pid = owners[tile.windowID] else { return nil }
                 return Entry(tile: tile, ownerPID: pid,
-                             title: title(for: tile.windowID, pid: pid, listedName: names[tile.windowID],
+                             title: title(for: tile, pid: pid, listedName: names[tile.windowID],
                                           deadline: deadline))
             }
             return DisplayReading(display: display, entries: entries)
         }
-#if VORSSAINT_DEVELOPMENT
-        MissionControlLabelsProbe.record(windowManagerPID: windowManagerPID, windows: windows.map(\.window),
-                                         readings: readings, firstReading: !sessionOpen,
-                                         readDuration: ProcessInfo.processInfo.systemUptime - started)
-#else
-        _ = started
-#endif
         return readings
     }
 
-    /// The window list's name needs Screen Recording; without it the owning
-    /// app is asked through Accessibility, once per window and session, and
-    /// within a budget so one slow app cannot hold every banner back.
-    private func title(for windowID: CGWindowID, pid: pid_t, listedName: String?,
+    /// WindowManager names each thumbnail after its window. Failing that, the
+    /// window list's name (it needs Screen Recording), then the owning app
+    /// through Accessibility, once per window and session and within a budget
+    /// so one slow app cannot hold every banner back.
+    private func title(for tile: MissionControlLabelsTile, pid: pid_t, listedName: String?,
                        deadline: TimeInterval) -> String? {
+        if let title = tile.title, !title.isEmpty { return title }
         if let listedName, !listedName.isEmpty { return listedName }
+        let windowID = tile.windowID
         if let cached = titleCache[windowID] { return cached }
         guard pid != getpid(), ProcessInfo.processInfo.systemUptime < deadline else { return nil }
         let app = AXUIElementCreateApplication(pid)
@@ -355,7 +350,9 @@ final class MissionControlLabelsService {
                    let windowID = MissionControlLabelsAX.windowID(element),
                    let tileFrame = MissionControlLabelsAX.frame(element),
                    seen.insert(windowID).inserted {
-                    tiles.append(MissionControlLabelsTile(windowID: windowID, frame: tileFrame))
+                    tiles.append(MissionControlLabelsTile(
+                        windowID: windowID, frame: tileFrame,
+                        title: MissionControlLabelsAX.string(element, kAXTitleAttribute)))
                     return
                 }
                 if spacesBar == nil,
@@ -385,7 +382,7 @@ final class MissionControlLabelsService {
     }
 }
 
-/// Small Accessibility readers shared with the development probe.
+/// Small Accessibility readers.
 enum MissionControlLabelsAX {
     static func children(_ element: AXUIElement) -> [AXUIElement] {
         var value: CFTypeRef?
