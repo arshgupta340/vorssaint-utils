@@ -620,6 +620,33 @@ enum CommandBarCatalog {
                 }))
         }
 
+        // Alert volume sits beside the system volume: the level notification
+        // banners and alert beeps play at, and a mute that puts it back.
+        if AppFeature.mixer.isAvailable {
+            let alert = AlertVolumeStrings.localized(language)
+            let alertMuted = AlertVolumeService.shared.isMuted
+            entries.append(CommandBarEntry(
+                id: "action.alertVolume",
+                title: alert.title,
+                subtitle: String(format: bar.argumentRangeFormat, 0, 100),
+                keywords: alert.keywords,
+                icon: .symbol("bell"),
+                numericRange: 0...100,
+                run: { value in
+                    guard let value else { return }
+                    AlertVolumeService.shared.setPercent(value, announce: true)
+                }))
+            entries.append(CommandBarEntry(
+                id: "action.alertMute",
+                title: alertMuted ? alert.unmute : alert.mute,
+                subtitle: alert.title,
+                keywords: alert.keywords,
+                icon: .symbol(AlertVolumeSupport.symbol(percent: alertMuted ? 0 : 1)),
+                shortcut: roleShortcut(.alertMute),
+                isActive: alertMuted,
+                run: { _ in AlertVolumeService.shared.toggleMute(announce: true) }))
+        }
+
         if AppFeature.soundOutputSwitcher.isAvailable, AppFeature.mixer.isAvailable {
             let devices = AppVolumeMixer.shared.outputDevices.filter(\.canBeDefaultOutput)
             for device in devices {

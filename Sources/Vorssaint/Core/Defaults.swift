@@ -175,6 +175,11 @@ enum DefaultsKey {
     static let soundOutputSwitcherEnabled = "soundOutputSwitcherEnabled"
     static let soundOutputSwitcherShortcut = "soundOutputSwitcherShortcut"
     static let soundOutputSwitcherDeviceUIDs = "soundOutputSwitcherDeviceUIDs"
+    // Alert volume (the macOS setting itself is never stored here): the shortcut
+    // that mutes alert sounds, and the level an unmute puts back.
+    static let alertMuteShortcutEnabled = "alertMuteShortcutEnabled"
+    static let alertMuteShortcut = "alertMuteShortcut"
+    static let alertVolumeRestorePercent = "alertVolumeRestorePercent" // 1...100, the level before the last mute
     // Audio device priority: ordered output and microphone lists the feature
     // enforces automatically when its enable flags are on.
     static let audioPriorityOutputEnabled = "audioPriorityOutputEnabled"
@@ -1401,6 +1406,9 @@ enum Defaults {
         DefaultsKey.preciseVolumeRollerEnabled: false,
         DefaultsKey.soundOutputSwitcherEnabled: false,
         DefaultsKey.soundOutputSwitcherShortcut: GlobalShortcut.soundOutputSwitcherDefault.storageValue,
+        // Off until the person turns it on, so an update takes no key.
+        DefaultsKey.alertMuteShortcutEnabled: false,
+        DefaultsKey.alertMuteShortcut: GlobalShortcut.alertMuteDefault.storageValue,
         // The feature itself ships uninstalled. On first install both halves
         // work immediately; an explicit off choice is persisted and wins over
         // these registered defaults on later launches or reinstalls.

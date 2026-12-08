@@ -338,7 +338,9 @@ enum SettingsDirectory {
                                        // so these follow the sidebar's order.
                                        featureKeywords: [
                                         (.musicBlock, [s.musicBlockTitle, s.musicBlockSection]),
-                                        (.mixer, [s.mixerSection]),
+                                        (.mixer, [s.mixerSection,
+                                                  AlertVolumeStrings.localized(language).title,
+                                                  AlertVolumeStrings.localized(language).shortcutToggle]),
                                         (.soundOutputSwitcher, [s.soundOutputSwitcherTitle]),
                                         (.audioPriority, [s.audioPrioritySection]),
                                         (.keepAwake, [s.globalHotkeySection, s.hotkeyToggle]),

@@ -237,6 +237,11 @@ struct MixerSection: View {
             if systemSoundOutputDevices.isEmpty {
                 inputMessage(l10n.s.mixerSystemOutputNoDevices, systemImage: "bell.slash")
             }
+
+            AlertVolumeRow(normalTint: normalSliderTint,
+                           accentRevision: accentRevision,
+                           glassEnabled: glassEnabled,
+                           editingVolumeID: $editingVolumeID)
         }
     }
 
@@ -566,6 +571,7 @@ struct MixerOptionsControls: View {
             }
             headphoneDisconnectProtectionToggle
             preciseVolumeRollerToggle
+            AlertMuteShortcutControls()
             if includeSharedAudioFeatures, AppFeature.soundOutputSwitcher.isAvailable {
                 SoundOutputSwitcherControls()
             }
@@ -1528,3 +1534,66 @@ private struct LiquidGlassMixerSlider: View {
     }
 }
 #endif
+
+/// The alert volume under the system sounds output: a bell that mutes and
+/// unmutes, the slider and the typed level, laid out like the system volume
+/// above it. Hidden until the level has been read.
+private struct AlertVolumeRow: View {
+    @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var alertVolume = AlertVolumeService.shared
+    let normalTint: Color
+    let accentRevision: Int
+    let glassEnabled: Bool
+    @Binding var editingVolumeID: String?
+
+    private var text: AlertVolumeStrings { AlertVolumeStrings.localized(l10n.language) }
+
+    var body: some View {
+        // A container that is always there, so the level is read even
+        // before there is a row to show.
+        VStack(alignment: .leading, spacing: 0) {
+            if let percent = alertVolume.percent {
+                HStack(spacing: 8) {
+                    Button {
+                        alertVolume.toggleMute()
+                    } label: {
+                        Image(systemName: AlertVolumeSupport.symbol(percent: percent))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(percent == 0 ? text.unmute : text.mute)
+                    .accessibilityLabel(percent == 0 ? text.unmute : text.mute)
+
+                    MixerVolumeSlider(value: Binding(get: { AlertVolumeSupport.fraction(forPercent: percent) },
+                                                     set: { alertVolume.setPercent(AlertVolumeSupport.percent(forFraction: $0)) }),
+                                      normalTint: normalTint,
+                                      boostTint: normalTint,
+                                      isBoosting: false,
+                                      accentRevision: accentRevision,
+                                      glassEnabled: glassEnabled,
+                                      maximum: 1,
+                                      accessibilityLabel: text.title)
+                        .help(text.tooltip)
+
+                    EditableVolumePercent(currentPercent: percent,
+                                          maximumPercent: 100,
+                                          width: 36,
+                                          editorID: "alert-volume",
+                                          editingID: $editingVolumeID,
+                                          accessibilityLabel: text.title) {
+                        Text("\(percent)%")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    } onCommit: {
+                        alertVolume.setPercent(AlertVolumeSupport.percent(forFraction: $0))
+                    }
+                }
+            }
+        }
+        .onAppear { alertVolume.refresh() }
+    }
+}

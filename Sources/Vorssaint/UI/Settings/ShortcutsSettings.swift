@@ -221,6 +221,7 @@ struct ShortcutsSettings: View {
         switch role {
         case .screenshotScrolling: return ScreenCaptureTool.scrolling.systemImageName
         case .screenQR: return ScreenCaptureTool.qr.systemImageName
+        case .alertMute: return "bell.slash"
         default: return role.isKeyboardBrightness ? "keyboard" : role.feature.symbolName
         }
     }

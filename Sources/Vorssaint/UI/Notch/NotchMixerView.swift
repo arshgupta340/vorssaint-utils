@@ -392,6 +392,7 @@ private struct NotchMixerOptions: View {
                     if soundEffectsDevices.isEmpty {
                         message(l10n.s.mixerSystemOutputNoDevices, systemImage: "bell.slash")
                     }
+                    NotchAlertVolumeRow(editingVolumeID: $editingVolumeID)
                     microphone
                 }
                 Divider().overlay(.white.opacity(0.12))
@@ -684,5 +685,50 @@ private struct NotchAppFader: View {
                                          for: app)
             }
         )
+    }
+}
+
+/// The alert volume under the island's system sounds row, like the panel's:
+/// a bell that mutes and unmutes, the slider and the typed level. Hidden until
+/// the level has been read.
+private struct NotchAlertVolumeRow: View {
+    @Binding var editingVolumeID: String?
+    @ObservedObject private var alertVolume = AlertVolumeService.shared
+    @ObservedObject private var l10n = L10n.shared
+
+    var body: some View {
+        let text = AlertVolumeStrings.localized(l10n.language)
+        // A container that is always there, so the level is read even
+        // before there is a row to show.
+        VStack(alignment: .leading, spacing: 0) {
+            if let percent = alertVolume.percent {
+                HStack(spacing: 8) {
+                    Button {
+                        alertVolume.toggleMute()
+                    } label: {
+                        Image(systemName: AlertVolumeSupport.symbol(percent: percent))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(percent == 0 ? Color.red : Color.white)
+                            .frame(width: 18, height: 18)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(NotchButtonStyle(cornerRadius: 6))
+                    .accessibilityLabel(percent == 0 ? text.unmute : text.mute)
+                    .help(percent == 0 ? text.unmute : text.mute)
+                    NotchLevelSlider(value: Binding(get: { AlertVolumeSupport.fraction(forPercent: percent) },
+                                                    set: { alertVolume.setPercent(AlertVolumeSupport.percent(forFraction: $0)) }),
+                                     label: text.title)
+                        .frame(height: 22)
+                        .help(text.tooltip)
+                    NotchEditablePercent(percent: percent, maximum: 100,
+                                         editorID: "notch-alert-volume", editingID: $editingVolumeID,
+                                         label: text.title) {
+                        alertVolume.setPercent(AlertVolumeSupport.percent(forFraction: $0))
+                    }
+                }
+                .frame(height: 22)
+            }
+        }
+        .onAppear { alertVolume.refresh() }
     }
 }

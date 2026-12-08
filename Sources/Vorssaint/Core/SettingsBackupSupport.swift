@@ -155,6 +155,8 @@ enum SettingsBackupSupport {
         DefaultsKey.micMuteMixerHandoffUID,
         DefaultsKey.micMuteManualCheckNeeded,
         DefaultsKey.micMuteMutedDevices,
+        // The alert level to put back belongs to this Mac's own alert volume.
+        DefaultsKey.alertVolumeRestorePercent,
         DefaultsKey.cleanerLastAutoRun,
         // When the last check ran and what it found belong to one Mac.
         DefaultsKey.appUpdatesLastCheck,

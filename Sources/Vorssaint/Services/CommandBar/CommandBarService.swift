@@ -439,6 +439,7 @@ final class CommandBarService: ObservableObject {
         let id = beginPresentation()
         if let stableKey { deferredRowShortcut.schedule(stableKey, for: id) }
         reloadPreferenceCaches()
+        if AppFeature.mixer.isAvailable { observeAlertVolume() }
         query = ""
         refreshResults()
         adoptASCIIInputSource()
@@ -1473,6 +1474,24 @@ final class CommandBarService: ObservableObject {
     }
     private var builtEmojiInputs: EmojiInputs?
     private var micMuteChanges: AnyCancellable?
+    private var alertVolumeChanges: AnyCancellable?
+
+    /// macOS changes the alert volume without telling anyone, so the alert
+    /// mute row reads it again each time the bar opens, and the open bar is
+    /// rebuilt when the level turns out different.
+    private func observeAlertVolume() {
+        let alertVolume = AlertVolumeService.shared
+        if alertVolumeChanges == nil {
+            alertVolumeChanges = alertVolume.$percent
+                .removeDuplicates()
+                .dropFirst()
+                .sink { [weak self] _ in
+                    guard let self, self.isVisible else { return }
+                    self.scheduleAnswerRefresh(for: self.presentationID)
+                }
+        }
+        alertVolume.refresh()
+    }
 
     private func rebuildCatalog(index: Bool = true) {
         if isVisible && AppFeature.micMute.isAvailable {
