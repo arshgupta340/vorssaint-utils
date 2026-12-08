@@ -313,6 +313,7 @@ final class FeatureRuntime: ObservableObject {
             AppVolumeMixer.shared.syncWithPreferences()
             AudioInputDeviceManager.shared.syncWithPreferences()
             AlertVolumeService.shared.syncWithPreferences()
+            AlertVolumeStatusItem.shared.syncWithPreferences()
         },
         .soundOutputSwitcher: {
             AppVolumeMixer.shared.syncWithPreferences()

@@ -44,6 +44,9 @@ enum AlertVolumeTests {
         suite.expect(AlertVolumeSupport.symbol(percent: 0) == "bell.slash.fill"
                         && AlertVolumeSupport.symbol(percent: 1) == "bell.fill",
                      "the bell is struck through only at zero")
+        suite.expect(AlertVolumeSupport.menuBarSymbol(muted: true) == "bell.slash"
+                        && AlertVolumeSupport.menuBarSymbol(muted: false) == "bell",
+                     "the menu bar bell is an outline that is struck through while muted")
     }
 
     private static func mute(_ suite: TestSuite) {
@@ -105,6 +108,9 @@ enum AlertVolumeTests {
         suite.expect(!keys.contains(DefaultsKey.alertVolumeRestorePercent)
                         && SettingsBackupSupport.machineStateKeys.contains(DefaultsKey.alertVolumeRestorePercent),
                      "the level to put back after a mute stays on this Mac")
+        suite.expect(keys.contains(DefaultsKey.alertVolumeMenuBarIcon)
+                        && Defaults.registeredDefaults[DefaultsKey.alertVolumeMenuBarIcon] as? Bool == false,
+                     "the menu bar bell is off until asked for and travels with a settings backup")
         suite.expect(Defaults.registeredDefaults[DefaultsKey.alertVolumeRestorePercent] == nil,
                      "no level to put back is assumed before one is seen")
     }
@@ -114,7 +120,8 @@ enum AlertVolumeTests {
         for language in AppLanguage.allCases {
             let text = AlertVolumeStrings.localized(language)
             let fields = [text.title, text.mute, text.unmute, text.tooltip, text.mutedHUD, text.unmutedHUD,
-                          text.shortcutToggle, text.shortcutCaption, text.keywords, text.unavailable]
+                          text.shortcutToggle, text.shortcutCaption, text.keywords, text.unavailable,
+                          text.menuBarToggle, text.menuBarCaption]
             suite.expect(!fields.contains { $0.trimmingCharacters(in: .whitespaces).isEmpty },
                          "every alert volume string is written in \(language.rawValue)")
             suite.expect(Set([text.mute, text.unmute, text.mutedHUD, text.unmutedHUD]).count == 4,
@@ -123,7 +130,9 @@ enum AlertVolumeTests {
                          "the tooltip names the apps with their own sounds in \(language.rawValue)")
             if language != .enUS {
                 suite.expect(text.title != english.title && text.mute != english.mute
-                                && text.tooltip != english.tooltip,
+                                && text.tooltip != english.tooltip
+                                && text.menuBarToggle != english.menuBarToggle
+                                && text.menuBarCaption != english.menuBarCaption,
                              "\(language.rawValue) has its own alert volume words")
             }
         }
@@ -145,6 +154,17 @@ enum AlertVolumeTests {
             .components(separatedBy: "        },").first ?? ""
         suite.expect(mixerBinding.contains("AlertVolumeService.shared.syncWithPreferences()"),
                      "installing or removing the mixer registers or drops the alert mute key")
+        suite.expect(mixerBinding.contains("AlertVolumeStatusItem.shared.syncWithPreferences()"),
+                     "installing or removing the mixer shows or drops the menu bar bell")
+        let statusItem = source("Sources/Vorssaint/App/AlertVolumeStatusItem.swift")
+        suite.expect(statusItem.contains("AppFeature.mixer.isAvailable")
+                        && statusItem.contains("DefaultsKey.alertVolumeMenuBarIcon")
+                        && statusItem.contains("removeStatusItem")
+                        && statusItem.contains("toggleMute()"),
+                     "the bell appears only with the mixer and its switch, leaves cleanly and mutes on a click")
+        suite.expect(source("Sources/Vorssaint/UI/MenuPanel/AlertMuteShortcutControls.swift")
+                        .contains("AlertVolumeStatusItem.shared.syncWithPreferences()"),
+                     "the bell's switch shows or hides it at once")
         suite.expect(source("Sources/Vorssaint/UI/MenuPanel/MixerSection.swift").contains("AlertVolumeRow(")
                         && source("Sources/Vorssaint/UI/MenuPanel/MixerSection.swift").contains("AlertMuteShortcutControls()")
                         && source("Sources/Vorssaint/UI/Notch/NotchMixerView.swift").contains("NotchAlertFader("),

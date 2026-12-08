@@ -179,6 +179,7 @@ enum DefaultsKey {
     // that mutes alert sounds, and the level an unmute puts back.
     static let alertMuteShortcutEnabled = "alertMuteShortcutEnabled"
     static let alertMuteShortcut = "alertMuteShortcut"
+    static let alertVolumeMenuBarIcon = "alertVolumeMenuBarIcon" // a bell in the menu bar that mutes alert sounds
     static let alertVolumeRestorePercent = "alertVolumeRestorePercent" // 1...100, the level before the last mute
     // Audio device priority: ordered output and microphone lists the feature
     // enforces automatically when its enable flags are on.
@@ -1409,6 +1410,8 @@ enum Defaults {
         // Off until the person turns it on, so an update takes no key.
         DefaultsKey.alertMuteShortcutEnabled: false,
         DefaultsKey.alertMuteShortcut: GlobalShortcut.alertMuteDefault.storageValue,
+        // A new menu bar item only after the person asks for it.
+        DefaultsKey.alertVolumeMenuBarIcon: false,
         // The feature itself ships uninstalled. On first install both halves
         // work immediately; an explicit off choice is persisted and wins over
         // these registered defaults on later launches or reinstalls.

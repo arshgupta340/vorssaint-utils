@@ -17,6 +17,8 @@ struct AlertVolumeStrings {
     /// Extra words the Command Bar matches, separated by spaces.
     let keywords: String
     let unavailable: String
+    let menuBarToggle: String
+    let menuBarCaption: String
 
     static func localized(_ language: AppLanguage) -> AlertVolumeStrings {
         switch language {
@@ -31,7 +33,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Shortcut to mute alert sounds",
                 shortcutCaption: "Mutes notification and alert sounds, then brings back the earlier level.",
                 keywords: "notification notifications sound alert beep",
-                unavailable: "Couldn’t change the alert volume")
+                unavailable: "Couldn’t change the alert volume",
+                menuBarToggle: "Show a bell in the menu bar",
+                menuBarCaption: "Click it to mute alert sounds or bring them back.")
         case .ptBR:
             return .init(
                 title: "Volume de alerta",
@@ -43,7 +47,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Atalho para silenciar sons de alerta",
                 shortcutCaption: "Silencia os sons de notificações e alertas e depois restaura o nível anterior.",
                 keywords: "notificação notificações som alerta aviso bipe",
-                unavailable: "Não foi possível alterar o volume de alerta")
+                unavailable: "Não foi possível alterar o volume de alerta",
+                menuBarToggle: "Mostrar um sino na barra de menus",
+                menuBarCaption: "Clique nele para silenciar os sons de alerta ou reativá-los.")
         case .tr:
             return .init(
                 title: "Uyarı ses düzeyi",
@@ -55,7 +61,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Uyarı seslerini kapatma kısayolu",
                 shortcutCaption: "Bildirim ve uyarı seslerini kapatır, sonra önceki düzeyi geri getirir.",
                 keywords: "bildirim bildirimler ses uyarı bip",
-                unavailable: "Uyarı ses düzeyi değiştirilemedi")
+                unavailable: "Uyarı ses düzeyi değiştirilemedi",
+                menuBarToggle: "Menü çubuğunda zil göster",
+                menuBarCaption: "Uyarı seslerini kapatmak veya geri açmak için tıklayın.")
         case .ru:
             return .init(
                 title: "Громкость предупреждений",
@@ -67,7 +75,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Сочетание клавиш для выключения звуков предупреждений",
                 shortcutCaption: "Выключает звуки уведомлений и предупреждений, а затем возвращает прежний уровень.",
                 keywords: "уведомление уведомления звук предупреждение сигнал",
-                unavailable: "Не удалось изменить громкость предупреждений")
+                unavailable: "Не удалось изменить громкость предупреждений",
+                menuBarToggle: "Показывать колокольчик в строке меню",
+                menuBarCaption: "Нажмите, чтобы выключить или снова включить звуки предупреждений.")
         case .es:
             return .init(
                 title: "Volumen de alertas",
@@ -79,7 +89,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Atajo para silenciar los sonidos de alerta",
                 shortcutCaption: "Silencia los sonidos de notificaciones y alertas, y después recupera el nivel anterior.",
                 keywords: "notificación notificaciones sonido alerta aviso pitido",
-                unavailable: "No se pudo cambiar el volumen de alertas")
+                unavailable: "No se pudo cambiar el volumen de alertas",
+                menuBarToggle: "Mostrar una campana en la barra de menús",
+                menuBarCaption: "Haz clic en ella para silenciar los sonidos de alerta o volver a activarlos.")
         case .sk:
             return .init(
                 title: "Hlasitosť upozornení",
@@ -91,7 +103,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Skratka na stlmenie zvukov upozornení",
                 shortcutCaption: "Stlmí zvuky hlásení a upozornení a potom vráti predchádzajúcu úroveň.",
                 keywords: "hlásenie hlásenia zvuk upozornenie pípnutie",
-                unavailable: "Hlasitosť upozornení sa nepodarilo zmeniť")
+                unavailable: "Hlasitosť upozornení sa nepodarilo zmeniť",
+                menuBarToggle: "Zobraziť zvonček na lište menu",
+                menuBarCaption: "Kliknutím stlmíte zvuky upozornení alebo ich znova zapnete.")
         case .de:
             return .init(
                 title: "Hinweislautstärke",
@@ -103,7 +117,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Kurzbefehl zum Stummschalten der Hinweistöne",
                 shortcutCaption: "Schaltet Mitteilungs- und Hinweistöne stumm und stellt danach die vorherige Lautstärke wieder her.",
                 keywords: "Mitteilung Mitteilungen Benachrichtigung Ton Hinweis Warnton Signalton",
-                unavailable: "Die Hinweislautstärke konnte nicht geändert werden")
+                unavailable: "Die Hinweislautstärke konnte nicht geändert werden",
+                menuBarToggle: "Glocke in der Menüleiste anzeigen",
+                menuBarCaption: "Klicken, um Hinweistöne stummzuschalten oder wieder einzuschalten.")
         case .fr:
             return .init(
                 title: "Volume des alertes",
@@ -115,7 +131,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Raccourci pour couper les sons d’alerte",
                 shortcutCaption: "Coupe les sons des notifications et des alertes, puis rétablit le niveau précédent.",
                 keywords: "notification notifications son alerte bip",
-                unavailable: "Impossible de modifier le volume des alertes")
+                unavailable: "Impossible de modifier le volume des alertes",
+                menuBarToggle: "Afficher une cloche dans la barre des menus",
+                menuBarCaption: "Cliquez dessus pour couper les sons d’alerte ou les rétablir.")
         case .it:
             return .init(
                 title: "Volume avvisi",
@@ -127,7 +145,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Abbreviazione per silenziare i suoni di avviso",
                 shortcutCaption: "Silenzia i suoni di notifiche e avvisi, poi ripristina il livello precedente.",
                 keywords: "notifica notifiche suono avviso bip",
-                unavailable: "Impossibile modificare il volume avvisi")
+                unavailable: "Impossibile modificare il volume avvisi",
+                menuBarToggle: "Mostra una campanella nella barra dei menu",
+                menuBarCaption: "Fai clic per silenziare i suoni di avviso o riattivarli.")
         case .ja:
             return .init(
                 title: "通知音の音量",
@@ -139,7 +159,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "通知音を消音するショートカット",
                 shortcutCaption: "通知とアラートのサウンドを消音し、解除すると以前の音量に戻します。",
                 keywords: "通知 サウンド アラート 警告音 ビープ",
-                unavailable: "通知音の音量を変更できませんでした")
+                unavailable: "通知音の音量を変更できませんでした",
+                menuBarToggle: "メニューバーにベルを表示",
+                menuBarCaption: "クリックすると通知音を消音したり、元に戻したりできます。")
         case .ko:
             return .init(
                 title: "알림 음량",
@@ -151,7 +173,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "알림 소리 음소거 단축키",
                 shortcutCaption: "알림 및 경고 소리를 음소거하고, 해제하면 이전 음량으로 되돌립니다.",
                 keywords: "알림 소리 경고 경고음 비프",
-                unavailable: "알림 음량을 변경할 수 없습니다")
+                unavailable: "알림 음량을 변경할 수 없습니다",
+                menuBarToggle: "메뉴 막대에 종 아이콘 표시",
+                menuBarCaption: "클릭하면 알림 소리를 음소거하거나 다시 켭니다.")
         case .uk:
             return .init(
                 title: "Гучність попереджень",
@@ -163,7 +187,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "Клавіатурне скорочення для вимкнення звуків попереджень",
                 shortcutCaption: "Вимикає звуки сповіщень і попереджень, а потім повертає попередній рівень.",
                 keywords: "сповіщення звук попередження сигнал",
-                unavailable: "Не вдалося змінити гучність попереджень")
+                unavailable: "Не вдалося змінити гучність попереджень",
+                menuBarToggle: "Показувати дзвіночок у рядку меню",
+                menuBarCaption: "Натисніть, щоб вимкнути або знову ввімкнути звуки попереджень.")
         case .zhHans:
             return .init(
                 title: "提醒音量",
@@ -175,7 +201,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "将提醒声音静音的快捷键",
                 shortcutCaption: "将通知和提醒声音静音，取消后恢复之前的音量。",
                 keywords: "通知 声音 提醒 提示音 哔声",
-                unavailable: "无法更改提醒音量")
+                unavailable: "无法更改提醒音量",
+                menuBarToggle: "在菜单栏中显示铃铛",
+                menuBarCaption: "点按铃铛可将提醒声音静音或恢复。")
         case .zhTW:
             return .init(
                 title: "提示音量",
@@ -187,7 +215,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "將提示聲音設為靜音的快速鍵",
                 shortcutCaption: "將通知與提示聲音設為靜音，取消後回復先前的音量。",
                 keywords: "通知 聲音 提示 提示音 嗶聲",
-                unavailable: "無法更改提示音量")
+                unavailable: "無法更改提示音量",
+                menuBarToggle: "在選單列中顯示鈴鐺",
+                menuBarCaption: "按一下鈴鐺可將提示聲音設為靜音或回復。")
         case .zhHK:
             return .init(
                 title: "提示音量",
@@ -199,7 +229,9 @@ struct AlertVolumeStrings {
                 shortcutToggle: "將提示聲音設為靜音的快速鍵",
                 shortcutCaption: "將通知和提示聲音設為靜音，取消後還原先前的音量。",
                 keywords: "通知 聲音 提示 提示音 嗶聲",
-                unavailable: "無法更改提示音量")
+                unavailable: "無法更改提示音量",
+                menuBarToggle: "在選單列中顯示鈴鐺",
+                menuBarCaption: "按一下鈴鐺可將提示聲音設為靜音或還原。")
         }
     }
 }

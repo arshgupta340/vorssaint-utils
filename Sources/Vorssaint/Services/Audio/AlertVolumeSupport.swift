@@ -76,4 +76,9 @@ enum AlertVolumeSupport {
     static func symbol(percent: Int) -> String {
         percent > 0 ? "bell.fill" : "bell.slash.fill"
     }
+
+    /// The menu bar draws outlines, like the system's own items.
+    static func menuBarSymbol(muted: Bool) -> String {
+        muted ? "bell.slash" : "bell"
+    }
 }
