@@ -147,7 +147,7 @@ enum AlertVolumeTests {
                      "installing or removing the mixer registers or drops the alert mute key")
         suite.expect(source("Sources/Vorssaint/UI/MenuPanel/MixerSection.swift").contains("AlertVolumeRow(")
                         && source("Sources/Vorssaint/UI/MenuPanel/MixerSection.swift").contains("AlertMuteShortcutControls()")
-                        && source("Sources/Vorssaint/UI/Notch/NotchMixerView.swift").contains("NotchAlertVolumeRow("),
+                        && source("Sources/Vorssaint/UI/Notch/NotchMixerView.swift").contains("NotchAlertFader("),
                      "the panel, the island and the options all show the alert volume")
         let catalog = source("Sources/Vorssaint/Services/CommandBar/CommandBarCatalog.swift")
         suite.expect(catalog.contains("id: \"action.alertVolume\"") && catalog.contains("id: \"action.alertMute\"")
